@@ -5,6 +5,7 @@ import { checkPassword, endSessions, hashPassword, Limiter, MIN_PASSWORD, sessio
 import { transaction, type Db } from './db.ts'
 import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
+import { PRIVACY_VERSION } from './privacy.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
 import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics } from './study.ts'
@@ -127,15 +128,35 @@ function mockView(c: Ctx, row: MockRow) {
   }
 }
 
+const needsPrivacy = (u: User) => u.role === 'student' && u.privacy_version !== PRIVACY_VERSION
+
+/** Everything kept about one student. Questions are named by topic only, so lesson text does not leave the site. */
+function personalData(db: Db, id: number) {
+  const all = (sql: string) => db.prepare(sql).all(id)
+  const date = (column: string) => `strftime('%Y-%m-%dT%H:%M:%SZ', ${column} / 1000, 'unixepoch')`
+  return {
+    account: db.prepare(`SELECT name, email, status, requested_module AS requestedModule, ${date('created_at')} AS createdAt, ${date('agreed_at')} AS agreedToLessonRules, privacy_version AS privacyNotice, ${date('privacy_at')} AS agreedToPrivacyNotice, ${date('deletion_asked_at')} AS askedForDeletion FROM users WHERE id = ?`).get(id),
+    modules: enrolledModules(db, id),
+    lessonsFinished: all(`SELECT lesson_id AS lesson, ${date('at')} AS at FROM lessons_done WHERE user_id = ? ORDER BY at`),
+    lessonsOpened: all(`SELECT lesson_id AS lesson, ${date('at')} AS at FROM access_log WHERE user_id = ? ORDER BY id`),
+    answers: all(`SELECT topic, correct, ${date('at')} AS at FROM answers WHERE user_id = ? ORDER BY id`),
+    reviewCards: all(`SELECT card_id AS card, box, reviews, ${date('due')} AS due FROM cards WHERE user_id = ?`),
+    mockExams: all(`SELECT module_id AS module, score, ${date('started_at')} AS startedAt, ${date('submitted_at')} AS finishedAt FROM mocks WHERE user_id = ? ORDER BY id`),
+    writing: all(`SELECT lesson_id AS lesson, body, ${date('at')} AS at, feedback FROM submissions WHERE user_id = ? ORDER BY id`),
+    activity: all(`SELECT title, detail, ${date('at')} AS at FROM activity WHERE user_id = ? ORDER BY id`),
+  }
+}
+
 const limits = () => ({ login: new Limiter(8, 15 * 60_000), loginIp: new Limiter(60, 15 * 60_000), register: new Limiter(60, 60 * 60_000) })
 type Limits = ReturnType<typeof limits>
 
-function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>): Route[] {
+function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, school: School): Route[] {
   const setCookie = (res: ServerResponse, value: string, clear = false) =>
     res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}${clear ? '; Max-Age=0' : ''}`)
   const me = (u: User) => ({ id: u.id, name: u.name, email: u.email, role: u.role, status: u.status, furigana: !!u.furigana, mustChange: !!u.must_change,
+    mustAgree: needsPrivacy(u), deletionAskedAt: u.deletion_asked_at,
     studentNo: `NX-${String(u.id).padStart(4, '0')}`, requested: u.requested_module ? moduleInfo(u.requested_module) : null })
-  const userById = (db: Db, id: number) => db.prepare('SELECT id, name, email, role, status, requested_module, furigana, must_change FROM users WHERE id = ?').get(id) as unknown as User
+  const userById = (db: Db, id: number) => db.prepare('SELECT id, name, email, role, status, requested_module, furigana, must_change, privacy_version, deletion_asked_at FROM users WHERE id = ?').get(id) as unknown as User
   const student = (c: Ctx, id: string) => {
     const u = userById(c.db, idOf(id))
     return u?.role === 'student' ? u : fail(404, 'Student not found.')
@@ -144,6 +165,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>): Rou
   return [
     ['GET', /^\/api\/health$/, 'public', (c) => { c.db.prepare('SELECT 1 FROM users LIMIT 1').get(); return { ok: true } }],
     ['GET', /^\/api\/categories$/, 'public', () => CATEGORIES.map((c) => ({ slug: c.slug, en: c.en, ja: c.ja, levels: c.levels }))],
+    ['GET', /^\/api\/privacy$/, 'public', () => ({ version: PRIVACY_VERSION, legalName: school.legalName || 'Nexora Academy', contact: school.privacyContact || null })],
     ['GET', /^\/api\/me$/, 'public', (c) => ({ user: c.user ? me(c.user) : null })],
 
     ['POST', /^\/api\/register$/, 'public', async (c) => {
@@ -155,11 +177,12 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>): Rou
       const mod = moduleId(Number(c.body.level), String(c.body.category))
       if (!parseModuleId(mod)) fail(400, 'Choose an exam level and a job category.')
       if (c.body.agreed !== true) fail(400, 'Please agree to study lessons in this site only.')
+      if (c.body.privacy !== PRIVACY_VERSION) fail(400, 'Please read and agree to the privacy notice.')
       limit.register.add(c.ip, c.now)
       const hash = await hashPassword(pass)
       if (c.db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) fail(409, 'This email already has an account. Sign in instead.')
-      const { lastInsertRowid } = c.db.prepare('INSERT INTO users (name, email, password, requested_module, furigana, agreed_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(name, email, hash, mod, mod.startsWith('ssw1') ? 1 : 0, c.now, c.now)
+      const { lastInsertRowid } = c.db.prepare('INSERT INTO users (name, email, password, requested_module, furigana, agreed_at, created_at, privacy_version, privacy_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(name, email, hash, mod, mod.startsWith('ssw1') ? 1 : 0, c.now, c.now, PRIVACY_VERSION, c.now)
       setCookie(c.res, startSession(c.db, Number(lastInsertRowid), c.now))
       return { user: me(userById(c.db, Number(lastInsertRowid))) }
     }],
@@ -192,6 +215,22 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>): Rou
       c.db.prepare('UPDATE users SET password = ?, must_change = 0 WHERE id = ?').run(await hashPassword(next), c.user.id)
       setCookie(c.res, startSession(c.db, c.user.id, c.now))
       return { ok: true }
+    }],
+
+    ['POST', /^\/api\/privacy$/, 'signedIn', (c) => {
+      if (c.body.version !== PRIVACY_VERSION) fail(400, 'The privacy notice has changed. Reload the page and read it again.')
+      c.db.prepare('UPDATE users SET privacy_version = ?, privacy_at = ? WHERE id = ?').run(PRIVACY_VERSION, c.now, c.user.id)
+      return { user: me(userById(c.db, c.user.id)) }
+    }],
+    // These two stay open to students who are still waiting or have not agreed to a new notice.
+    ['GET', /^\/api\/my-data$/, 'signedIn', (c) => {
+      c.res.setHeader('Content-Disposition', 'attachment; filename="nexora-academy-my-data.json"')
+      return personalData(c.db, c.user.id)
+    }],
+    ['POST', /^\/api\/deletion-request$/, 'signedIn', (c) => {
+      if (c.user.role !== 'student') fail(403, 'This is for student accounts.')
+      c.db.prepare('UPDATE users SET deletion_asked_at = ? WHERE id = ?').run(c.body.on === true ? c.now : null, c.user.id)
+      return { user: me(userById(c.db, c.user.id)) }
     }],
 
     ['GET', /^\/api\/dashboard$/, 'student', (c) => {
@@ -362,6 +401,12 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>): Rou
       })
       return { ok: true }
     }],
+    ['DELETE', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
+      const u = student(c, c.params[0])
+      if (u.status === 'active') fail(400, 'Close the account first, then delete it.')
+      c.db.prepare('DELETE FROM users WHERE id = ?').run(u.id)
+      return { ok: true }
+    }],
     ['POST', /^\/api\/staff\/students\/(\d+)\/reset$/, 'staff', async (c) => {
       const u = student(c, c.params[0])
       const temp = temporaryPassword()
@@ -419,10 +464,11 @@ async function readBody(req: IncomingMessage) {
   } catch { return fail(400, 'Send valid JSON.') }
 }
 
-export interface AppOptions { db: Db; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
+export interface School { legalName?: string; privacyContact?: string }
+export interface AppOptions { db: Db; school?: School; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
 
-export function createApp({ db, staticDir, secure = false, ipHeader, clock = Date.now }: AppOptions) {
-  const table = routes(limits(), secure, hashPassword(temporaryPassword()))
+export function createApp({ db, staticDir, secure = false, ipHeader, school = {}, clock = Date.now }: AppOptions) {
+  const table = routes(limits(), secure, hashPassword(temporaryPassword()), school)
 
   return async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://local')
@@ -457,6 +503,7 @@ export function createApp({ db, staticDir, secure = false, ipHeader, clock = Dat
         if (access !== 'signedIn' || url.pathname.startsWith('/api/lessons/')) {
           if (user.status !== 'active') fail(403, 'Your account is waiting for approval.')
           if (user.must_change) fail(403, 'Change your password first.')
+          if (needsPrivacy(user)) fail(403, 'Read the privacy notice first.')
         }
         if ((access === 'student' || access === 'staff') && user.role !== access) fail(403, 'This page is not for your account.')
       }

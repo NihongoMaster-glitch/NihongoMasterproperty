@@ -5,7 +5,7 @@ export type { Block, SkillId, Track }
 export interface ModuleInfo { id: string; level: 1 | 2; name: string; ja: string; kanji: string; ready: boolean }
 export interface User {
   id: number; name: string; email: string; role: 'student' | 'staff'; status: 'pending' | 'active' | 'suspended'
-  furigana: boolean; mustChange: boolean; studentNo: string; requested: ModuleInfo | null
+  furigana: boolean; mustChange: boolean; mustAgree: boolean; deletionAskedAt: number | null; studentNo: string; requested: ModuleInfo | null
 }
 export interface Unit { id: string; title: string; summary: string; done: boolean }
 export interface ModuleProgress extends ModuleInfo { units: Unit[]; mockDone: boolean; finished: number }
@@ -20,6 +20,8 @@ export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) { super(message); this.status = status }
 }
+
+export interface PrivacyInfo { version: string; legalName: string; contact: string | null }
 
 let onSignedOut = () => {}
 export const setSignedOutHandler = (fn: () => void) => { onSignedOut = fn }

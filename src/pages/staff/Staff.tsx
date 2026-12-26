@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import { api, message, type Activity, type ModuleInfo, type ModuleProgress, type SkillProgress, type Topic, type Track, type User } from '../../api.ts'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, message, type Activity, type PrivacyInfo, type ModuleInfo, type ModuleProgress, type SkillProgress, type Topic, type Track, type User } from '../../api.ts'
 import { ErrorText, Field, Loading, Notice, PageHead, Progress, Select } from '../../components/ui.tsx'
 import { dayName, formatDate, formatTime, groupBy, plural } from '../../format.ts'
 import { useLoad } from '../../useLoad.ts'
@@ -14,9 +14,11 @@ interface StudentRow extends User { createdAt: number; lessons: number; activeAt
 
 export function Students() {
   const { data, error, reload } = useLoad<StudentRow[]>('/staff/students')
+  const { data: privacy } = useLoad<PrivacyInfo>('/privacy')
   const [fault, setFault] = useState('')
   if (!data) return <Loading error={error} retry={reload} />
   const pending = data.filter((s) => s.status === 'pending')
+  const asked = data.filter((s) => s.deletionAskedAt)
   const approve = async (s: StudentRow) => {
     setFault('')
     try { await api(`/staff/students/${s.id}`, { status: 'active', modules: s.requested ? [s.requested.id] : [] }); reload() } catch (e) { setFault(message(e)) }
@@ -25,6 +27,8 @@ export function Students() {
     <>
       <PageHead title="Students">{plural(data.length, 'account')}, {pending.length} waiting for approval</PageHead>
       <ErrorText>{fault}</ErrorText>
+      {privacy && !privacy.contact && <Notice><b>The privacy notice has no contact yet.</b> Add PRIVACY_CONTACT in your hosting settings before students join. HOSTING.md has the steps.</Notice>}
+      {asked.length > 0 && <Notice><b>Asked for their data to be deleted:</b> {asked.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link to={`/staff/students/${s.id}`}>{s.name}</Link> ({formatDate(s.deletionAskedAt!)})</span>)}</Notice>}
       {pending.length > 0 && (
         <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Waiting for approval</h2>
           <ul className="nx-list">{pending.map((s) => (
@@ -54,6 +58,13 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [temp, setTemp] = useState('')
+  const [typed, setTyped] = useState('')
+  const navigate = useNavigate()
+  const remove = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    try { await api(`/staff/students/${s.id}`, undefined, 'DELETE'); navigate('/') } catch (e) { setError(message(e)) }
+  }
   const save = async (status: User['status']) => {
     setError('')
     setNote('')
@@ -67,6 +78,7 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
   return (
     <>
       <header className="lead"><p className="nx-small"><Link to="/">Students</Link></p><div className="nx-row"><h1>{s.name}</h1><Status status={s.status} /></div><p className="nx-muted">{s.email} · {s.studentNo}</p></header>
+      {s.deletionAskedAt && <Notice><b>This student asked on {formatDate(s.deletionAskedAt)} for their data to be deleted.</b>{s.status === 'active' && ' Contact them to confirm, close the account, then delete it below.'}</Notice>}
       <div className="grid-2">
         <section className="nx-card nx-stack">
           <h2>Account and modules</h2>
@@ -94,6 +106,14 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
           {s.activity.length ? <ul className="nx-list">{s.activity.map((a) => <li key={a.id}><span className="nx-small nx-muted">{dayName(a.at)}</span><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.detail}</span></div><span /></li>)}</ul> : <p className="nx-muted">Nothing yet.</p>}
         </section>
       </div>
+      {s.status !== 'active' && (
+        <form className="nx-card nx-stack" onSubmit={(e) => void remove(e)}>
+          <h2>Delete this account for good</h2>
+          <p>This removes the name, email, progress, answers and writing. It cannot be undone. Daily backups made before today still hold them for up to 14 days.</p>
+          <Field label={`Type the student's full name to confirm: ${s.name}`} value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
+          <div><button className="nx-btn nx-btn--outline" disabled={typed.trim() !== s.name}>Delete account and data</button></div>
+        </form>
+      )}
     </>
   )
 }

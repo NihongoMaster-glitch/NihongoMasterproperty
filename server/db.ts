@@ -10,12 +10,14 @@ export function openDb(path: string): Db {
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
 PRAGMA busy_timeout = 5000;
+PRAGMA secure_delete = ON;
 CREATE TABLE IF NOT EXISTS users (
-  id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password TEXT NOT NULL,
+  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE, password TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'student' CHECK (role IN ('student','staff')),
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','active','suspended')),
   requested_module TEXT, furigana INTEGER NOT NULL DEFAULT 1, must_change INTEGER NOT NULL DEFAULT 0,
-  agreed_at INTEGER, created_at INTEGER NOT NULL
+  agreed_at INTEGER, created_at INTEGER NOT NULL,
+  privacy_version TEXT, privacy_at INTEGER, deletion_asked_at INTEGER
 );
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, last_seen INTEGER NOT NULL
@@ -60,6 +62,10 @@ CREATE TABLE IF NOT EXISTS mocks (
   submitted_at INTEGER, score INTEGER
 );
 `)
+  const columns = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name))
+  for (const [name, type] of [['privacy_version', 'TEXT'], ['privacy_at', 'INTEGER'], ['deletion_asked_at', 'INTEGER']]) {
+    if (!columns.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`)
+  }
   return db
 }
 

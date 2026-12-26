@@ -1,4 +1,4 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { StaffLayout, StudentLayout } from './components/Layout.tsx'
 import { Account } from './pages/Account.tsx'
 import { MustChange, Register, SignIn, Waiting } from './pages/Auth.tsx'
@@ -8,13 +8,16 @@ import { Lesson } from './pages/Lesson.tsx'
 import { Mock } from './pages/Mock.tsx'
 import { StaffAssignments, StaffClasses, StaffLessons, StaffWriting, Student, Students } from './pages/staff/Staff.tsx'
 import { ActivityPage, Assignments, DailyReview, Schedule, WeakArea, WeakPractice } from './pages/Study.tsx'
+import { AgreeAgain, Privacy } from './pages/Privacy.tsx'
 import { useSession } from './session.tsx'
 
 const NotFound = () => <div className="nx-stack"><h1>Page not found</h1><p><Link to="/">Go to the first page</Link></p></div>
 
 export default function App() {
   const { user, loading } = useSession()
+  const { pathname } = useLocation()
   if (loading) return null
+  if (pathname === '/privacy') return <Privacy />
   if (!user) return (
     <Routes>
       <Route path="/register" element={<Register />} />
@@ -22,6 +25,7 @@ export default function App() {
     </Routes>
   )
   if (user.mustChange) return <MustChange />
+  if (user.mustAgree) return <AgreeAgain />
   if (user.status !== 'active') return <Waiting />
   if (user.role === 'staff') return (
     <Routes>

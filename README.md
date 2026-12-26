@@ -28,6 +28,7 @@ Checks: `npm test`, `npm run lint`, `npm run build`.
 | `PORT` | Port to listen on. Default 3000. |
 | `DATA_DIR` | Folder for the database. Default `./data`. It must be on a disk that survives restarts. |
 | `CLIENT_IP_HEADER` | Header in which your host puts the visitor's address, used for sign-in limits. Set it only if the host always overwrites it. |
+| `SCHOOL_LEGAL_NAME`, `PRIVACY_CONTACT` | Shown in the privacy notice. |
 | `FIRST_STAFF_NAME`, `FIRST_STAFF_EMAIL`, `FIRST_STAFF_PASSWORD` | Creates the first staff account when there is none. |
 
 - Start with `npm start`. This needs HTTPS in front, because the sign-in cookie is sent over HTTPS only.

@@ -33,11 +33,12 @@ export function startSession(db: Db, userId: number, now: number) {
 export interface User {
   id: number; name: string; email: string; role: 'student' | 'staff'; status: 'pending' | 'active' | 'suspended'
   requested_module: string | null; furigana: number; must_change: number
+  privacy_version: string | null; deletion_asked_at: number | null
 }
 
 export function sessionUser(db: Db, token: string, now: number): User | null {
   const id = hashToken(token)
-  const row = db.prepare(`SELECT u.id, u.name, u.email, u.role, u.status, u.requested_module, u.furigana, u.must_change
+  const row = db.prepare(`SELECT u.id, u.name, u.email, u.role, u.status, u.requested_module, u.furigana, u.must_change, u.privacy_version, u.deletion_asked_at
     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.last_seen >= ?`).get(id, now - SESSION_IDLE_MS)
   if (!row) return null
   db.prepare('UPDATE sessions SET last_seen = ? WHERE token_hash = ?').run(now, id)

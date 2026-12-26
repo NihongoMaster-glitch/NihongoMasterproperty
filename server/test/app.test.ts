@@ -9,6 +9,7 @@ import { createApp } from '../app.ts'
 import { hashPassword } from '../auth.ts'
 import { lessonById, LESSONS, MODULES, mockPool, questionById } from '../content/index.ts'
 import { backupDaily, openDb, type Db } from '../db.ts'
+import { PRIVACY_VERSION } from '../privacy.ts'
 import { weakTopics } from '../study.ts'
 
 const DAY = 86_400_000
@@ -27,7 +28,7 @@ function client() {
   return { get: (p: string) => call('GET', p), post: (p: string, b: unknown = {}, h?: Record<string, string>) => call('POST', p, b, h), del: (p: string) => call('DELETE', p) }
 }
 type Client = ReturnType<typeof client>
-const form = (email: string, extra = {}) => ({ name: 'Test Student', email, password: 'correct horse battery', level: 1, category: 'agriculture', agreed: true, ...extra })
+const form = (email: string, extra = {}) => ({ name: 'Test Student', email, password: 'correct horse battery', level: 1, category: 'agriculture', agreed: true, privacy: PRIVACY_VERSION, ...extra })
 const staff = client()
 
 async function newStudent(email: string, modules = ['ssw1-agriculture']) {
@@ -77,6 +78,7 @@ test('sign-up checks the form and waits for approval', async () => {
   const c = client()
   assert.equal((await c.post('/api/register', form('a@example.com', { password: 'short' }))).status, 400)
   assert.equal((await c.post('/api/register', form('a@example.com', { agreed: false }))).status, 400)
+  assert.equal((await c.post('/api/register', form('a@example.com', { privacy: 'old' }))).status, 400)
   assert.equal((await c.post('/api/register', form('a@example.com', { level: 2, category: 'nursing-care' }))).status, 400)
   const r = await c.post('/api/register', form('a@example.com', { role: 'staff', status: 'active' }))
   assert.equal(r.body.user.status, 'pending')
@@ -196,6 +198,40 @@ test('daily backup: one a day, two weeks kept, and it opens', () => {
   const copy = openDb(join(dir, files[13]))
   assert.equal(copy.prepare('SELECT COUNT(*) n FROM users').get()!.n, db.prepare('SELECT COUNT(*) n FROM users').get()!.n)
   copy.close()
+})
+
+test('a changed privacy notice must be accepted before studying', async () => {
+  const c = await newStudent('notice@example.com')
+  db.prepare("UPDATE users SET privacy_version = 'old' WHERE id = ?").run(c.id)
+  assert.equal((await c.get('/api/me')).body.user.mustAgree, true)
+  assert.equal((await c.get('/api/lessons/kanji.safety')).status, 403)
+  assert.equal((await c.get('/api/my-data')).status, 200)
+  assert.equal((await c.post('/api/privacy', { version: 'old' })).status, 400)
+  assert.equal((await c.post('/api/privacy', { version: PRIVACY_VERSION })).body.user.mustAgree, false)
+  assert.equal((await c.get('/api/lessons/kanji.safety')).status, 200)
+})
+
+test('students get their own data, and deleting an account removes all of it', async () => {
+  const c = await newStudent('gone@example.com')
+  await finishLesson(c, 'kanji.safety')
+  await c.post('/api/lessons/writing.work-report/submission', { body: '私の文' })
+  const data = JSON.stringify((await c.get('/api/my-data')).body)
+  assert.match(data, /gone@example\.com/)
+  assert.match(data, /私の文/)
+  assert.doesNotMatch(data, /b@example\.com|question|password/)
+
+  assert.ok((await c.post('/api/deletion-request', { on: true })).body.user.deletionAskedAt)
+  assert.ok((await staff.get('/api/staff/students')).body.find((s: { id: number }) => s.id === c.id).deletionAskedAt)
+  assert.equal((await c.del(`/api/staff/students/${c.id}`)).status, 403)
+  assert.equal((await staff.del(`/api/staff/students/${c.id}`)).status, 400)
+  await staff.post(`/api/staff/students/${c.id}`, { status: 'suspended', modules: [] })
+  assert.equal((await staff.del(`/api/staff/students/${c.id}`)).status, 200)
+
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%user_id%'").all() as { name: string }[]).map((t) => t.name)
+  assert.ok(tables.length >= 9)
+  for (const t of tables) assert.equal(db.prepare(`SELECT COUNT(*) n FROM ${t} WHERE user_id = ?`).get(c.id)!.n, 0, t)
+  assert.equal((await client().post('/api/login', { email: 'gone@example.com', password: 'correct horse battery' })).status, 401)
+  assert.ok((await newStudent('next@example.com')).id > c.id, 'student numbers are never used twice')
 })
 
 test('weak topics enter under 70% and leave at 80%', () => {

@@ -9,7 +9,9 @@ These steps use Render. It gives the site a secure address and a permanent disk,
 1. Merge the student site pull request on GitHub.
 2. Make an account at https://render.com with the school's email, and add a payment method. Turn on two-step sign-in: whoever controls this account controls all student data.
 3. Choose **New**, then **Blueprint**. Connect GitHub and choose this repository.
-4. Fill in the three values Render asks for:
+4. Fill in the five values Render asks for:
+   - `SCHOOL_LEGAL_NAME`: the registered name of the school or company, shown in the privacy notice
+   - `PRIVACY_CONTACT`: an email or phone number for privacy questions, shown in the privacy notice
    - `FIRST_STAFF_NAME`: the staff member's full name
    - `FIRST_STAFF_EMAIL`: their email
    - `FIRST_STAFF_PASSWORD`: a temporary password of at least 12 characters
@@ -36,6 +38,8 @@ The site saves a complete copy of its data each day in `/var/data/backups` and k
 
 Both are kept with Render. Once a month, download the newest file from `/var/data/backups` using the SSH details in Render, and keep it somewhere private. It holds student names and emails.
 
+The privacy notice says deleted students stay in backups for up to 14 days. So keep only the newest downloaded copy, and after deleting a student, replace it within 14 days. If you ever restore a backup, delete again any student who was deleted after it was made.
+
 To restore a copy, open **Shell** in Render and run these, using the date you want:
 
 ```bash
@@ -54,6 +58,8 @@ A change merged on GitHub goes online by itself after its checks pass. The site 
 
 ## Before inviting students
 
-- Add a privacy notice: what the school keeps (name, email, study record), why, for how long, who can see it, and how to ask for deletion. Have it checked for each country your students live in.
+- Read the privacy notice at `/privacy` and have it checked for each country your students live in. The text is in `src/pages/Privacy.tsx`. After any change in meaning, change the date in `server/privacy.ts`; students must then agree again before studying.
+- Decide how long to keep closed accounts. The site keeps them until staff delete them.
+- Decide who answers deletion requests. They appear at the top of the Students page.
 - Have the exam modules checked by someone who works in each job.
 - Decide who approves accounts and answers password requests. The site does not send email yet.

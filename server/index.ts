@@ -16,7 +16,9 @@ const backup = () => {
 backup()
 const timer = setInterval(backup, 60 * 60_000)
 
-const app = createApp({ db, staticDir: resolve('dist'), secure: production, ipHeader: process.env.CLIENT_IP_HEADER?.toLowerCase() })
+const app = createApp({ db, staticDir: resolve('dist'), secure: production,
+  school: { legalName: process.env.SCHOOL_LEGAL_NAME, privacyContact: process.env.PRIVACY_CONTACT },
+  ipHeader: process.env.CLIENT_IP_HEADER?.toLowerCase() })
 const server = createServer((req, res) => void app(req, res))
 server.listen(port, () => console.log(`Nexora Academy is running on port ${port}`))
 

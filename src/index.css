@@ -101,3 +101,7 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
 .nx-quiz legend { margin-bottom: var(--space-4); }
 .nx-protected { max-width: var(--lesson-width); }
 .app .nx-side { min-height: 100vh; }
+.privacy-page { max-width: var(--lesson-width); margin: 0 auto; padding: var(--space-8) var(--space-4) var(--space-12); display: grid; gap: var(--space-4); }
+.notice-text { display: grid; gap: var(--space-3); }
+.notice-text h2 { margin-top: var(--space-4); }
+.nx .notice-text ul { list-style: disc; padding-left: 1.4em; display: grid; gap: var(--space-2); }

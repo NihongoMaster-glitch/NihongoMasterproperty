@@ -2,10 +2,11 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, message, type User } from '../api.ts'
 import { ErrorText, Field, Loading, Notice, Select } from '../components/ui.tsx'
+import { PRIVACY_VERSION } from '../../server/privacy.ts'
 import { useSession } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 
-function AuthPage({ children }: { children: ReactNode }) {
+export function AuthPage({ children }: { children: ReactNode }) {
   return (
     <div className="auth">
       <div className="auth__side">
@@ -14,7 +15,7 @@ function AuthPage({ children }: { children: ReactNode }) {
           <p className="auth__kanji" lang="ja" aria-hidden="true" style={{ color: 'var(--on-navy)' }}>学ぶ</p>
           <p>Japanese and job skills for your SSW 1 or SSW 2 exam, and for your first day at work in Japan.</p>
         </div>
-        <p className="nx-small">Lessons are studied in this site only. Printing is turned off.</p>
+        <p className="nx-small">Lessons are studied in this site only. Printing is turned off. <Link to="/privacy" style={{ color: 'inherit' }}>Privacy notice</Link></p>
       </div>
       <main className="auth__form">{children}</main>
     </div>
@@ -56,6 +57,7 @@ export function Register() {
   const { data: categories, error: loadError, reload } = useLoad<{ slug: string; en: string; ja: string; levels: number[] }[]>('/categories')
   const [form, setForm] = useState({ name: '', email: '', password: '', level: '1', category: '' })
   const [agreed, setAgreed] = useState(false)
+  const [privacy, setPrivacy] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value })
@@ -65,7 +67,7 @@ export function Register() {
     setBusy(true)
     setError('')
     try {
-      setUser((await api<{ user: User }>('/register', { ...form, level: Number(form.level), agreed })).user)
+      setUser((await api<{ user: User }>('/register', { ...form, level: Number(form.level), agreed, privacy: privacy && PRIVACY_VERSION })).user)
     } catch (e) { setError(message(e)); setBusy(false) }
   }
   return (
@@ -91,6 +93,8 @@ export function Register() {
         ) : <Loading error={loadError} retry={reload} />}
         <label className="check"><input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
           <span>I will study lessons in this site only. I will not print, copy, photograph or share them.</span></label>
+        <label className="check"><input type="checkbox" required checked={privacy} onChange={(e) => setPrivacy(e.target.checked)} />
+          <span>I have read the <a href="/privacy" target="_blank">privacy notice</a> and agree to it. If I am under 18, my parent or guardian agrees too.</span></label>
         <ErrorText>{error}</ErrorText>
         <button className="nx-btn nx-btn--block" disabled={busy}>Create account</button>
         <p>Already have an account? <Link to="/">Sign in</Link></p>

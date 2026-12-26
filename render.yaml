@@ -18,7 +18,11 @@ services:
         value: /var/data
       - key: CLIENT_IP_HEADER
         value: cf-connecting-ip
-      # Render asks for these three when the site is created.
+      # Render asks for these five when the site is created.
+      - key: SCHOOL_LEGAL_NAME
+        sync: false
+      - key: PRIVACY_CONTACT
+        sync: false
       - key: FIRST_STAFF_NAME
         sync: false
       - key: FIRST_STAFF_EMAIL
