@@ -202,3 +202,9 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
   .index tbody th { min-width: 132px; max-width: 150px; }
   .index th:first-child { border-right: 1px solid var(--line); }
 }
+
+/* The logo has black letters, so it keeps a white ground in the dark theme. */
+@media (prefers-color-scheme: dark) { .nx .auth__form .auth__logo { background: #fff; padding: 12px 16px; border-radius: var(--radius-sm); } }
+
+/* Staff: on a phone, the buttons for a waiting student go under the name. */
+@media (max-width: 760px) { .nx-list > li:has(> .nx-row) { grid-template-columns: auto minmax(0, 1fr); } .nx-list > li > .nx-row { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; gap: var(--space-4); } }
