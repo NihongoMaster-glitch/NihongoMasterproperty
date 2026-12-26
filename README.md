@@ -48,6 +48,6 @@ A website cannot stop a phone camera or a screenshot. The name across the page s
 
 All lessons are in `server/content/`. Japanese is written as `{漢字|かんじ}`, which shows furigana. Put the right answer first in each question; the site moves it. Do not reorder questions after students have started, because progress is saved by position.
 
-To add a job category, copy a file in `server/content/modules/`, then add it to `MODULES` in `server/content/index.ts`. Categories without a module show as "In preparation".
+Every current job category has a module. To add another, copy a file in `server/content/modules/`, then add it to `MODULES` in `server/content/index.ts`. Categories without a module show as "In preparation".
 
 The questions are original practice questions, not official exam questions. Have someone who works in the job check each module before students use it.

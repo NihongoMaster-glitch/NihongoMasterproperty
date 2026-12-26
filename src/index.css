@@ -12,7 +12,8 @@ html { background: var(--bg); }
 .app .nx-shell { align-items: stretch; }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 10; }
 .skip:focus { left: 8px; }
-.nx a.nx-brand { color: var(--on-navy); text-decoration: none; }
+.nx a.nx-brand { color: var(--on-navy); text-decoration: none; display: inline-flex; align-items: center; gap: var(--space-2); }
+.nx-brand img { border-radius: 50%; border: 2px solid var(--on-navy); }
 .top-name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-top button { white-space: nowrap; }
 .nx .nx-top a:not(.nx-brand) { color: var(--on-navy); }
@@ -37,6 +38,7 @@ html { background: var(--bg); }
 .nx .auth__side h1, .nx .auth__side h2 { color: var(--on-navy); }
 .auth__side p { color: var(--on-navy-muted); max-width: 44ch; }
 .auth__kanji { font: 700 clamp(72px, 12vw, 168px)/1 var(--font-display); letter-spacing: .04em; }
+.nx .auth__form .auth__logo { max-width: 340px; height: auto; margin-bottom: var(--space-8); }
 .auth__form { padding: var(--space-12) var(--space-6); display: grid; align-content: center; justify-items: center; }
 .auth__form > * { width: 100%; max-width: 440px; }
 .check { display: grid; grid-template-columns: 24px 1fr; gap: var(--space-3); align-items: start; min-height: var(--tap-target); cursor: pointer; font-size: 15px; }
@@ -82,7 +84,8 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
   .nx-top .sign-out { display: none; }
   .nx-list > li > .nx-row { flex-direction: column; gap: 6px; }
   .auth { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .auth__side { padding: var(--space-6) var(--space-4); gap: var(--space-3); }
+  .auth__side { order: 1; padding: var(--space-6) var(--space-4); gap: var(--space-3); }
+  .nx .auth__form .auth__logo { max-width: 260px; margin-bottom: var(--space-6); }
   .auth__kanji { font-size: 44px; }
   .auth__form { padding: var(--space-6) var(--space-4) var(--space-12); }
   .kanji-block { grid-template-columns: minmax(0, 1fr); }

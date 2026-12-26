@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { createApp } from '../app.ts'
 import { hashPassword } from '../auth.ts'
+import { CATEGORIES, moduleId } from '../content/categories.ts'
 import { lessonById, LESSONS, MODULES, mockPool, questionById } from '../content/index.ts'
 import { backupDaily, openDb, type Db } from '../db.ts'
 import { PRIVACY_VERSION } from '../privacy.ts'
@@ -65,12 +66,23 @@ test('content: every question has one valid answer and enough options', () => {
     assert.equal(new Set(q.options.map((o) => o.jp)).size, q.options.length, q.id)
   }
   for (const m of MODULES) assert.ok(mockPool(m).length >= m.mock.questions, m.id)
+  const expected = CATEGORIES.flatMap((c) => c.levels.map((l) => moduleId(l, c.slug)))
+  assert.deepEqual(MODULES.map((m) => m.id).sort(), expected.sort(), 'every job category has a module')
+  for (const m of MODULES) assert.equal(m.units.length, 5, m.id)
+})
+
+test('content: SSW 1 Japanese has a reading for every kanji', () => {
+  const bare = (s: string) => /[一-龥々]/.test(s.replace(/\{[^|}]+\|[ぁ-んー]+\}/g, ''))
+  for (const m of MODULES.filter((x) => x.level === 1)) for (const q of mockPool(m)) {
+    for (const s of [q.jp, ...q.options.map((o) => o.jp)]) assert.ok(!bare(s), `${q.id}: ${s}`)
+  }
 })
 
 test('page addresses open the app, and files outside the site stay closed', async () => {
   const page = async (path: string) => { const r = await fetch(base + path); return [r.status, await r.text()] }
   assert.deepEqual(await page('/lessons/ssw1-agriculture.1'), [200, 'app page'])
   assert.equal((await page('/assets/missing.js'))[0], 404)
+  assert.equal((await page('/missing.webp'))[0], 404)
   for (const p of ['/..%2f..%2f..%2fetc%2fpasswd', '/%2e%2e/%2e%2e/etc/passwd', '/%00', '/%']) assert.ok(!String((await page(p))[1]).includes('root:'), p)
 })
 
