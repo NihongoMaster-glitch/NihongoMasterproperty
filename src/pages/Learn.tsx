@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { api, message, type ModuleProgress, type SkillProgress } from '../api.ts'
 import { ModuleCard, SkillCard } from '../components/cards.tsx'
+import { LessonIndex } from '../components/LessonIndex.tsx'
 import { ErrorText, LevelBadge, Loading, Notice, PageHead, Progress, Tile } from '../components/ui.tsx'
 import { dayName } from '../format.ts'
 import { useLoad } from '../useLoad.ts'
@@ -9,7 +10,7 @@ import { useLoad } from '../useLoad.ts'
 export function LanguageIndex() {
   const { data, error, reload } = useLoad<{ language: SkillProgress[] }>('/dashboard')
   if (!data) return <Loading error={error} retry={reload} />
-  return <><PageHead title="My Language Learning" /><div className="grid-3">{data.language.map((s) => <SkillCard key={s.id} s={s} />)}</div></>
+  return <><PageHead title="My Language Learning" /><div className="grid-3">{data.language.map((s) => <SkillCard key={s.id} s={s} />)}</div><LessonIndex track="language" title="All language lessons" noun="lesson" groupName="Skill" /></>
 }
 
 export function SkillPage() {
@@ -38,6 +39,7 @@ export function SkillsIndex() {
     <>
       <PageHead title="My Skills Learning">Your Prometric Skills Review Modules. Ask staff to add another job category.</PageHead>
       {data.modules.length ? <div className="grid-2">{data.modules.map((m) => <ModuleCard key={m.id} m={m} />)}</div> : <p className="nx-muted">Staff have not added a module to your account yet.</p>}
+      {data.modules.length > 0 && <LessonIndex track="skills" title="All module units" noun="unit" groupName="Module" />}
     </>
   )
 }

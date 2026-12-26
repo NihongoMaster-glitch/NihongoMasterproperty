@@ -104,6 +104,7 @@ export function ActivityPage() {
   return (
     <>
       <PageHead title="My Activity">Everything you have finished, newest first.</PageHead>
+      <div><Link className="nx-btn nx-btn--outline" to="/activity/report">See my progress report</Link></div>
       {!days.length && <p className="nx-muted">Finish a lesson and it will be recorded here.</p>}
       {days.map(([day, rows]) => (
         <section key={day} className="nx-card">

@@ -1,5 +1,5 @@
 import type { Db } from './db.ts'
-import { cardById, lessonById, lessonsOf, moduleById } from './content/index.ts'
+import { cardById, lessonById, LESSONS, lessonOfQuestion, lessonsOf, moduleById } from './content/index.ts'
 import { SKILLS } from './content/language.ts'
 import type { Card, Track } from './content/types.ts'
 import { createCardState, gradeCard } from './srs.ts'
@@ -70,6 +70,43 @@ export function canOpen(db: Db, user: { id: number; role: string }, lessonId: st
   if (!lesson) return null
   if (user.role === 'staff' || lesson.track === 'language') return lesson
   return enrolledModules(db, user.id).includes(lesson.group) ? lesson : null
+}
+
+export interface LessonResult { answers: number; first: number | null; now: number | null; trend: number[] }
+
+/** For each lesson: correct on the first try, correct on the latest try, and the last 8 study days. */
+export function lessonResults(db: Db, userId: number, track: Track): Map<string, LessonResult> {
+  const rows = db.prepare('SELECT question_id, correct, at FROM answers WHERE user_id = ? AND track = ? ORDER BY id').all(userId, track) as { question_id: string; correct: number; at: number }[]
+  const lessons = new Map<string, { answers: number; first: Map<string, number>; now: Map<string, number>; days: Map<number, number[]> }>()
+  for (const r of rows) {
+    const id = lessonOfQuestion.get(r.question_id)?.id
+    if (!id) continue
+    const l = lessons.get(id) ?? { answers: 0, first: new Map(), now: new Map(), days: new Map() }
+    l.answers++
+    if (!l.first.has(r.question_id)) l.first.set(r.question_id, r.correct)
+    l.now.set(r.question_id, r.correct)
+    const day = Math.floor(r.at / 86_400_000)
+    l.days.set(day, [...(l.days.get(day) ?? []), r.correct])
+    lessons.set(id, l)
+  }
+  const percent = (list: Iterable<number>) => { const a = [...list]; return Math.round((100 * a.reduce((x, y) => x + y, 0)) / a.length) }
+  return new Map([...lessons].map(([id, l]) => [id, { answers: l.answers, first: percent(l.first.values()), now: percent(l.now.values()), trend: [...l.days.values()].map(percent).slice(-8) }]))
+}
+
+/** Every lesson of one track that this student can open, with their own results. */
+export function lessonIndex(db: Db, userId: number, track: Track) {
+  const mods = enrolledModules(db, userId), done = doneLessons(db, userId), results = lessonResults(db, userId, track)
+  const none: LessonResult = { answers: 0, first: null, now: null, trend: [] }
+  return LESSONS.filter((l) => l.track === track && (track === 'language' || mods.includes(l.group)))
+    .map((l) => ({ id: l.id, title: l.title, group: l.group, done: done.has(l.id), ...(results.get(l.id) ?? none) }))
+}
+
+const REPORT_DAYS = 63
+
+/** Counts in 15-minute steps, so each browser can make weeks in its own time zone. */
+export function reportAnswers(db: Db, userId: number, now: number) {
+  return db.prepare(`SELECT at / 900000 * 900000 AS at, topic, track, COUNT(*) AS answers, SUM(correct) AS correct FROM answers
+    WHERE user_id = ? AND at >= ? GROUP BY 1, topic, track ORDER BY 1`).all(userId, now - REPORT_DAYS * 86_400_000)
 }
 
 /** School target for booking: 80% or more on the last two mock exams, and no weak topic in the module. */

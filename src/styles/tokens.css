@@ -40,6 +40,8 @@
   --language: #be123c;
   --on-language: #ffffff;
   --language-soft: #fff1f2;
+  --chart-skills: #245b8f;
+  --chart-language: #be123c;
   --correct: #146c50;
   --correct-soft: #e8f5ef;
   --review: #9a3b00;
@@ -73,6 +75,8 @@
     --language: #fda4af;
     --on-language: #3f0716;
     --language-soft: #43202f;
+    --chart-skills: #5b9bd5;
+    --chart-language: #e0607a;
     --correct: #7fd6b3;
     --correct-soft: #143a33;
     --review: #ffb784;

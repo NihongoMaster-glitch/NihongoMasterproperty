@@ -103,6 +103,7 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
           {s.mocks.length > 0 && <><h2 style={{ margin: '24px 0 16px' }}>Mock exams</h2><ul className="nx-list">{s.mocks.map((m) => <li key={m.id}><b>{m.score}%</b><span>{(() => { const x = options.modules.find((o) => o.id === m.moduleId); return x ? moduleName(x) : m.moduleId })()}</span><span className="nx-muted">{dayName(m.submittedAt)}</span></li>)}</ul></>}
         </section>
         <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Recent activity</h2>
+          <p style={{ marginBottom: 16 }}><Link to={`/staff/students/${s.id}/report`}>See progress report</Link></p>
           {s.activity.length ? <ul className="nx-list">{s.activity.map((a) => <li key={a.id}><span className="nx-small nx-muted">{dayName(a.at)}</span><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.detail}</span></div><span /></li>)}</ul> : <p className="nx-muted">Nothing yet.</p>}
         </section>
       </div>

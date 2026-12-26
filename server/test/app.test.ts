@@ -11,6 +11,7 @@ import { CATEGORIES, moduleId } from '../content/categories.ts'
 import { lessonById, LESSONS, MODULES, mockPool, questionById } from '../content/index.ts'
 import { backupDaily, openDb, type Db } from '../db.ts'
 import { PRIVACY_VERSION } from '../privacy.ts'
+import { changes, niceMax, weekly } from '../../src/report.ts'
 import { weakTopics } from '../study.ts'
 
 const DAY = 86_400_000
@@ -301,4 +302,40 @@ test('opening too many lessons in an hour is stopped', async () => {
   for (const id of ids) if ((await c.get(`/api/lessons/${id}`)).status === 429) blocked++
   assert.equal(blocked, ids.length - 60)
   assert.equal((await c.get(`/api/lessons/${ids[0]}`)).status, 200)
+})
+
+test('progress report: own results only, and staff can open it', async () => {
+  const c = await newStudent('report@example.com'), other = await newStudent('report2@example.com')
+  await finishLesson(c, 'ssw1-agriculture.1')
+  const mine = (await c.get('/api/report')).body
+  assert.equal(mine.answers.reduce((n: number, a: { answers: number }) => n + a.answers, 0), lessonById.get('ssw1-agriculture.1')!.questions.length)
+  assert.deepEqual(mine.milestones.map((m: { title: string }) => m.title), ['Know your exam'])
+  assert.deepEqual((await other.get('/api/report')).body, { answers: [], milestones: [] })
+  assert.equal((await other.get(`/api/staff/students/${c.id}/report`)).status, 403)
+  assert.equal((await staff.get(`/api/staff/students/${c.id}/report`)).body.name, 'Test Student')
+})
+
+test('progress report: weeks and changes', () => {
+  const at = new Date(2027, 2, 10, 12).getTime()
+  const row = (days: number, topic: string, answers: number, correct: number) => ({ at: at - days * DAY, topic, track: 'skills' as const, answers, correct })
+  const rows = [row(0, 'A', 10, 9), row(35, 'A', 10, 5), row(1, 'B', 4, 4), row(35, 'B', 10, 5), row(60, 'A', 50, 0)]
+  assert.deepEqual(weekly(rows, at).map((w) => w.total), [0, 0, 20, 0, 0, 0, 0, 14])
+  assert.deepEqual(changes(rows, at), [{ topic: 'A', before: 50, now: 90, answers: 20 }], 'few answers and old answers are left out')
+  assert.deepEqual([3, 11, 45, 230].map(niceMax), [10, 20, 60, 400])
+})
+
+test('lesson index: first try, latest try and only the student\'s own modules', async () => {
+  const c = await newStudent('index@example.com')
+  await finishLesson(c, 'ssw1-agriculture.1', false)
+  now += DAY
+  await c.post('/api/login', { email: 'index@example.com', password: 'correct horse battery' })
+  await finishLesson(c, 'ssw1-agriculture.1')
+  const rows = (await c.get('/api/index/skills')).body
+  assert.equal(rows.length, 5)
+  const { answers, ...row } = rows.find((r: { id: string }) => r.id === 'ssw1-agriculture.1')
+  assert.equal(answers, 2 * lessonById.get('ssw1-agriculture.1')!.questions.length)
+  assert.deepEqual(row, { id: 'ssw1-agriculture.1', title: 'Know your exam', done: true, first: 0, now: 100, trend: [0, 100], group: 'SSW 1 Agriculture', groupId: 'ssw1-agriculture' })
+  const language = (await c.get('/api/index/language')).body
+  assert.equal(language.length, 56)
+  assert.ok(language.every((r: { answers: number; now: null }) => r.answers === 0 && r.now === null))
 })

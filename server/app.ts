@@ -8,7 +8,7 @@ import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, m
 import { PRIVACY_VERSION } from './privacy.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
-import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics } from './study.ts'
+import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics, lessonIndex, reportAnswers } from './study.ts'
 
 class HttpError extends Error {
   status: number
@@ -91,6 +91,14 @@ function eventsFor(db: Db, userId: number, from: number, to: number) {
 }
 
 interface MockRow { id: number; user_id: number; module_id: string; question_ids: string; answers: string; started_at: number; ends_at: number; submitted_at: number | null; score: number | null }
+
+function report(c: Ctx, userId: number) {
+  const lessons = (c.db.prepare('SELECT lesson_id, at FROM lessons_done WHERE user_id = ? ORDER BY at DESC LIMIT 100').all(userId) as { lesson_id: string; at: number }[])
+    .flatMap((r) => { const l = lessonLabel(r.lesson_id); return l ? [{ at: r.at, track: l.track, title: l.title, detail: l.group }] : [] })
+  const mocks = (c.db.prepare('SELECT module_id, submitted_at at, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 20').all(userId) as { module_id: string; at: number; score: number }[])
+    .map((r) => { const m = moduleInfo(r.module_id)!; return { at: r.at, track: 'skills', title: `Mock exam: ${r.score}%`, detail: `SSW ${m.level} ${m.name}` } })
+  return { answers: reportAnswers(c.db, userId, c.now), milestones: [...lessons, ...mocks].sort((a, b) => a.at - b.at) }
+}
 
 function finishMock(c: Ctx, row: MockRow) {
   const ids = JSON.parse(row.question_ids) as string[]
@@ -331,6 +339,8 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
 
     ['GET', /^\/api\/assignments$/, 'student', (c) => assignmentsFor(c.db, c.user.id)],
     ['GET', /^\/api\/activity$/, 'student', (c) => c.db.prepare('SELECT id, track, title, detail, at FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 100').all(c.user.id)],
+    ['GET', /^\/api\/index\/(language|skills)$/, 'student', (c) => lessonIndex(c.db, c.user.id, c.params[0] as 'language' | 'skills').map(({ group, ...l }) => ({ ...l, group: lessonLabel(l.id)!.group, groupId: group }))],
+    ['GET', /^\/api\/report$/, 'student', (c) => report(c, c.user.id)],
     ['GET', /^\/api\/schedule$/, 'student', (c) => {
       const from = Number(c.query.get('from')), to = Number(c.query.get('to'))
       if (!(to > from) || to - from > 40 * DAY) fail(400, 'Choose a week.')
@@ -387,6 +397,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
         activity: c.db.prepare('SELECT id, track, title, detail, at FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(u.id),
         mocks: c.db.prepare('SELECT id, module_id moduleId, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 10').all(u.id) }
     }],
+    ['GET', /^\/api\/staff\/students\/(\d+)\/report$/, 'staff', (c) => { const u = student(c, c.params[0]); return { name: u.name, ...report(c, u.id) } }],
     ['POST', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
       const u = student(c, c.params[0])
       const status = c.body.status
