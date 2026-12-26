@@ -1,22 +1,63 @@
-import { Route, Routes } from 'react-router-dom'
-import { Nav } from './components/Nav'
-import { Home } from './pages/Home'
-import { KanaTrainer } from './pages/KanaTrainer'
-import { VocabFlashcards } from './pages/VocabFlashcards'
-import { Grammar } from './pages/Grammar'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { StaffLayout, StudentLayout } from './components/Layout.tsx'
+import { Account } from './pages/Account.tsx'
+import { MustChange, Register, SignIn, Waiting } from './pages/Auth.tsx'
+import { Dashboard } from './pages/Dashboard.tsx'
+import { LanguageIndex, ModulePage, SkillPage, SkillsIndex } from './pages/Learn.tsx'
+import { Lesson } from './pages/Lesson.tsx'
+import { Mock } from './pages/Mock.tsx'
+import { StaffAssignments, StaffClasses, StaffLessons, StaffWriting, Student, Students } from './pages/staff/Staff.tsx'
+import { ActivityPage, Assignments, DailyReview, Schedule, WeakArea, WeakPractice } from './pages/Study.tsx'
+import { useSession } from './session.tsx'
 
-function App() {
+const NotFound = () => <div className="nx-stack"><h1>Page not found</h1><p><Link to="/">Go to the first page</Link></p></div>
+
+export default function App() {
+  const { user, loading } = useSession()
+  if (loading) return null
+  if (!user) return (
+    <Routes>
+      <Route path="/register" element={<Register />} />
+      <Route path="*" element={<SignIn />} />
+    </Routes>
+  )
+  if (user.mustChange) return <MustChange />
+  if (user.status !== 'active') return <Waiting />
+  if (user.role === 'staff') return (
+    <Routes>
+      <Route element={<StaffLayout />}>
+        <Route index element={<Students />} />
+        <Route path="staff/students/:id" element={<Student />} />
+        <Route path="staff/assignments" element={<StaffAssignments />} />
+        <Route path="staff/classes" element={<StaffClasses />} />
+        <Route path="staff/writing" element={<StaffWriting />} />
+        <Route path="staff/lessons" element={<StaffLessons />} />
+        <Route path="lessons/:id" element={<Lesson />} />
+        <Route path="account" element={<Account />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  )
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-neutral-950">
-      <Nav />
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/kana" element={<KanaTrainer />} />
-        <Route path="/vocabulary" element={<VocabFlashcards />} />
-        <Route path="/grammar" element={<Grammar />} />
-      </Routes>
-    </div>
+    <Routes>
+      <Route element={<StudentLayout />}>
+        <Route index element={<Dashboard />} />
+        <Route path="review" element={<DailyReview />} />
+        <Route path="assignments" element={<Assignments />} />
+        <Route path="activity" element={<ActivityPage />} />
+        <Route path="schedule" element={<Schedule />} />
+        <Route path="weak" element={<WeakArea />} />
+        <Route path="weak/:topic" element={<WeakPractice />} />
+        <Route path="language" element={<LanguageIndex />} />
+        <Route path="language/:skill" element={<SkillPage />} />
+        <Route path="skills" element={<SkillsIndex />} />
+        <Route path="skills/:id" element={<ModulePage />} />
+        <Route path="lessons/:id" element={<Lesson />} />
+        <Route path="mocks/:id" element={<Mock />} />
+        <Route path="account" element={<Account />} />
+        <Route path="register" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
   )
 }
-
-export default App

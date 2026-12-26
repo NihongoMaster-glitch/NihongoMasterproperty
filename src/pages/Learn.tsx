@@ -1,0 +1,93 @@
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { api, message, type ModuleProgress, type SkillProgress } from '../api.ts'
+import { ModuleCard, SkillCard } from '../components/cards.tsx'
+import { ErrorText, LevelBadge, Loading, Notice, PageHead, Progress, Tile } from '../components/ui.tsx'
+import { dayName } from '../format.ts'
+import { useLoad } from '../useLoad.ts'
+
+export function LanguageIndex() {
+  const { data, error, reload } = useLoad<{ language: SkillProgress[] }>('/dashboard')
+  if (!data) return <Loading error={error} retry={reload} />
+  return <><PageHead title="My Language Learning" /><div className="grid-3">{data.language.map((s) => <SkillCard key={s.id} s={s} />)}</div></>
+}
+
+export function SkillPage() {
+  const { skill } = useParams()
+  const { data, error, reload } = useLoad<SkillProgress & { lessons: { id: string; title: string; summary: string; done: boolean }[] }>(`/language/${skill}`)
+  if (!data) return <Loading error={error} retry={reload} />
+  const nextId = data.lessons.find((l) => !l.done)?.id
+  return (
+    <div data-track="language" className="nx-stack" style={{ gap: 32 }}>
+      <div className="nx-row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><Tile text={data.kanji} track="language" /><PageHead title={data.en} ja={data.ja}>{data.about}</PageHead></div>
+      <Progress done={data.lessons.filter((l) => l.done).length} total={data.lessons.length} label="Lessons finished" />
+      <section className="nx-card"><ul className="nx-list">
+        {data.lessons.map((l, i) => (
+          <li key={l.id}><span className="nx-muted" style={{ minWidth: 24 }}>{i + 1}</span><div><strong>{l.title}</strong><span className="nx-small nx-muted">{l.summary}</span></div>
+            <div className="nx-row">{l.done && <span className="nx-badge nx-badge--correct">Done</span>}
+              <Link className={`nx-btn${l.id === nextId ? '' : ' nx-btn--outline'}`} to={`/lessons/${l.id}`} aria-label={`${l.done ? 'Study again' : 'Start'}: ${l.title}`}>{l.done ? 'Again' : 'Start'}</Link></div></li>))}
+      </ul></section>
+    </div>
+  )
+}
+
+export function SkillsIndex() {
+  const { data, error, reload } = useLoad<{ modules: ModuleProgress[] }>('/dashboard')
+  if (!data) return <Loading error={error} retry={reload} />
+  return (
+    <>
+      <PageHead title="My Skills Learning">Your Prometric Skills Review Modules. Ask staff to add another job category.</PageHead>
+      {data.modules.length ? <div className="grid-2">{data.modules.map((m) => <ModuleCard key={m.id} m={m} />)}</div> : <p className="nx-muted">Staff have not added a module to your account yet.</p>}
+    </>
+  )
+}
+
+interface ModuleData extends ModuleProgress {
+  mock: { questions: number; minutes: number; source: string } | null
+  mocks: { id: number; startedAt: number; submittedAt: number | null; score: number | null; open: boolean }[]
+  readyToBook: boolean
+}
+
+export function ModulePage() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { data, error, reload } = useLoad<ModuleData>(`/modules/${id}`)
+  const [fault, setFault] = useState('')
+  if (!data) return <Loading error={error} retry={reload} />
+  const unlocked = data.units.length > 0 && data.units.every((u) => u.done)
+  const nextUnit = data.units.find((u) => !u.done)?.id
+  const open = data.mocks.find((m) => m.open)
+  const start = async () => {
+    try { navigate(`/mocks/${(await api<{ id: number }>(`/modules/${id}/mock`, {})).id}`) } catch (e) { setFault(message(e)) }
+  }
+  return (
+    <>
+      <div className="nx-row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}>
+        <Tile text={data.kanji} large />
+        <div className="lead"><div><LevelBadge level={data.level} /></div><h1>{data.name}</h1><p className="nx-muted">Prometric Skills Review Module · <span lang="ja">{data.ja}</span></p></div>
+      </div>
+      {!data.ready || !data.mock ? <Notice>This module is in preparation. Your teacher will tell you when it opens. You can study all nine language skills now.</Notice> : (
+        <>
+          <Progress done={data.finished} total={6} label="Units finished" />
+          <section className="nx-card"><ul className="nx-list">
+            {data.units.map((u, i) => (
+              <li key={u.id}><span className="nx-muted" style={{ minWidth: 24 }}>{i + 1}</span><div><strong>{u.title}</strong><span className="nx-small nx-muted">{u.summary}</span></div>
+                <div className="nx-row">{u.done && <span className="nx-badge nx-badge--correct">Done</span>}
+                  <Link className={`nx-btn${u.id === nextUnit ? '' : ' nx-btn--outline'}`} to={`/lessons/${u.id}`} aria-label={`${u.done ? 'Study again' : 'Start'}: ${u.title}`}>{u.done ? 'Again' : 'Start'}</Link></div></li>))}
+            <li><span className="nx-muted" style={{ minWidth: 24 }}>6</span><div><strong>Mock exam and weak areas</strong><span className="nx-small nx-muted">{data.mock.questions} questions, {data.mock.minutes} minutes{unlocked ? '' : '. Opens after units 1 to 5'}</span></div>
+              <button className={`nx-btn${unlocked ? '' : ' nx-btn--outline'}`} disabled={!unlocked} onClick={() => void start()}>{open ? 'Continue' : 'Start'}</button></li>
+          </ul><ErrorText>{fault}</ErrorText></section>
+          <Notice>{data.mock.source}</Notice>
+          {data.mocks.some((m) => m.submittedAt) && (
+            <section className="nx-card">
+              <div className="section-head"><h2>My mock exams</h2>{data.readyToBook && <span className="nx-badge nx-badge--correct">Ready to book</span>}</div>
+              <ul className="nx-list">{data.mocks.filter((m) => m.submittedAt).map((m) => (
+                <li key={m.id}><b className="nx-figure">{m.score}%</b><span className="nx-muted">{dayName(m.submittedAt!)}</span><Link to={`/mocks/${m.id}`}>See answers</Link></li>))}</ul>
+              <p className="nx-small nx-muted" style={{ marginTop: 16 }}>School target before you book: 80% on two mock exams in a row, with no weak topic in this module. This is not an official rule.</p>
+            </section>
+          )}
+        </>
+      )}
+    </>
+  )
+}

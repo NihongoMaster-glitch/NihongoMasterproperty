@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Student accounts and progress. Never commit.
+/data
+.env
+.env.*
