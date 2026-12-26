@@ -272,7 +272,9 @@ test('mock exam: locked first, hides answers, scores, and stops on time', async 
   assert.equal((await c.get(`/api/modules/${m.id}`)).body.readyToBook, false)
   const q = m.units[3].questions[0]
   for (let i = 0; i < 20; i++) await c.post('/api/answers', { questionId: q.id, choice: (q.answer + 1) % 4 })
-  assert.deepEqual((await c.get('/api/weak')).body.map((t: { topic: string }) => t.topic), [q.topic])
+  // The mock exam draws at random, so another topic can be weak too. This one is at 0% and comes first.
+  const [worst] = (await c.get('/api/weak')).body
+  assert.deepEqual([worst.topic, worst.percent], [q.topic, 0])
   assert.ok((await c.get(`/api/weak/practice?topic=${encodeURIComponent(q.topic)}`)).body.questions.length > 0)
   await staff.post('/api/login', { email: 'staff@example.com', password: 'staff password 123' })
   assert.equal((await (await newStudent('k@example.com')).get(`/api/mocks/${late}`)).status, 404)
