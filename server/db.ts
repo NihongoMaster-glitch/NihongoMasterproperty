@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 export type Db = DatabaseSync
@@ -59,6 +61,19 @@ CREATE TABLE IF NOT EXISTS mocks (
 );
 `)
   return db
+}
+
+/** Safe while the site is running. The copy is complete before it gets its final name. */
+export function backupDaily(db: Db, dir: string, now: Date, keep = 14) {
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  const file = join(dir, `nexora-${now.toISOString().slice(0, 10)}.db`)
+  if (existsSync(file)) return null
+  rmSync(`${file}.part`, { force: true })
+  db.prepare('VACUUM INTO ?').run(`${file}.part`)
+  renameSync(`${file}.part`, file)
+  const old = readdirSync(dir).filter((f) => /^nexora-\d{4}-\d\d-\d\d\.db$/.test(f)).sort().slice(0, -keep)
+  for (const f of old) rmSync(join(dir, f))
+  return file
 }
 
 export function transaction<T>(db: Db, run: () => T): T {

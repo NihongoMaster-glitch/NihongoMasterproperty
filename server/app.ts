@@ -127,7 +127,7 @@ function mockView(c: Ctx, row: MockRow) {
   }
 }
 
-const limits = () => ({ login: new Limiter(8, 15 * 60_000), loginIp: new Limiter(60, 15 * 60_000), register: new Limiter(20, 60 * 60_000) })
+const limits = () => ({ login: new Limiter(8, 15 * 60_000), loginIp: new Limiter(60, 15 * 60_000), register: new Limiter(60, 60 * 60_000) })
 type Limits = ReturnType<typeof limits>
 
 function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>): Route[] {
@@ -142,6 +142,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>): Rou
   }
 
   return [
+    ['GET', /^\/api\/health$/, 'public', (c) => { c.db.prepare('SELECT 1 FROM users LIMIT 1').get(); return { ok: true } }],
     ['GET', /^\/api\/categories$/, 'public', () => CATEGORIES.map((c) => ({ slug: c.slug, en: c.en, ja: c.ja, levels: c.levels }))],
     ['GET', /^\/api\/me$/, 'public', (c) => ({ user: c.user ? me(c.user) : null })],
 
@@ -167,10 +168,13 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>): Rou
       const pass = String(c.body.password ?? '').slice(0, 200)
       if (limit.login.blocked(email, c.now) || limit.loginIp.blocked(c.ip, c.now)) fail(429, 'Too many tries. Wait 15 minutes, then try again.')
       limit.login.add(email, c.now)
-      limit.loginIp.add(c.ip, c.now)
       const row = c.db.prepare('SELECT id, password, status FROM users WHERE email = ?').get(email) as { id: number; password: string; status: string } | undefined
       const ok = await checkPassword(pass, row?.password ?? (await dummyHash))
-      if (!row || !ok) return fail(401, 'The email or password is not right.')
+      if (!row || !ok) {
+        // Only wrong tries count here, so a full class on one school connection can sign in.
+        limit.loginIp.add(c.ip, c.now)
+        return fail(401, 'The email or password is not right.')
+      }
       if (row.status === 'suspended') fail(403, 'This account is closed. Please contact Nexora Academy.')
       limit.login.clear(email)
       setCookie(c.res, startSession(c.db, row.id, c.now))
@@ -415,9 +419,9 @@ async function readBody(req: IncomingMessage) {
   } catch { return fail(400, 'Send valid JSON.') }
 }
 
-export interface AppOptions { db: Db; staticDir?: string; secure?: boolean; trustProxy?: boolean; clock?: () => number }
+export interface AppOptions { db: Db; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
 
-export function createApp({ db, staticDir, secure = false, trustProxy = false, clock = Date.now }: AppOptions) {
+export function createApp({ db, staticDir, secure = false, ipHeader, clock = Date.now }: AppOptions) {
   const table = routes(limits(), secure, hashPassword(temporaryPassword()))
 
   return async (req: IncomingMessage, res: ServerResponse) => {
@@ -456,7 +460,7 @@ export function createApp({ db, staticDir, secure = false, trustProxy = false, c
         }
         if ((access === 'student' || access === 'staff') && user.role !== access) fail(403, 'This page is not for your account.')
       }
-      const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1)?.trim() : ''
+      const forwarded = ipHeader ? String(req.headers[ipHeader] ?? '').split(',').at(-1)?.trim() : ''
       const body = method === 'POST' ? await readBody(req) : {}
       send(200, await handler({ db, user: user as User, body, query: url.searchParams, params: hit.params, now, res, ip: forwarded || (req.socket.remoteAddress ?? '') }))
     } catch (e) {

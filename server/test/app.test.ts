@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +8,7 @@ import { after, before, test } from 'node:test'
 import { createApp } from '../app.ts'
 import { hashPassword } from '../auth.ts'
 import { lessonById, LESSONS, MODULES, mockPool, questionById } from '../content/index.ts'
-import { openDb, type Db } from '../db.ts'
+import { backupDaily, openDb, type Db } from '../db.ts'
 import { weakTopics } from '../study.ts'
 
 const DAY = 86_400_000
@@ -175,6 +175,27 @@ test('writing goes to the teacher and feedback comes back to that student only',
   await staff.post(`/api/staff/submissions/${s.id}`, { feedback: 'Good.' })
   assert.equal((await c.get('/api/lessons/writing.work-report')).body.submission.feedback, 'Good.')
   assert.equal((await (await newStudent('i@example.com')).get('/api/lessons/writing.work-report')).body.submission, null)
+})
+
+test('a class on one connection can sign in, and password guessing from it is stopped', async () => {
+  const c = await newStudent('wifi@example.com')
+  for (let i = 0; i < 70; i++) assert.equal((await c.post('/api/login', { email: 'wifi@example.com', password: 'correct horse battery' })).status, 200)
+  const guess = []
+  for (let i = 0; i < 61; i++) guess.push((await client().post('/api/login', { email: `guess${i}@example.com`, password: 'x' })).status)
+  assert.equal(guess.at(-1), 429)
+  now += 16 * 60_000
+})
+
+test('daily backup: one a day, two weeks kept, and it opens', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nexora-backup-'))
+  for (let d = 1; d <= 16; d++) assert.ok(backupDaily(db, dir, new Date(Date.UTC(2027, 0, d))))
+  assert.equal(backupDaily(db, dir, new Date(Date.UTC(2027, 0, 16, 9))), null)
+  const files = readdirSync(dir).sort()
+  assert.equal(files.length, 14)
+  assert.equal(files[0], 'nexora-2027-01-03.db')
+  const copy = openDb(join(dir, files[13]))
+  assert.equal(copy.prepare('SELECT COUNT(*) n FROM users').get()!.n, db.prepare('SELECT COUNT(*) n FROM users').get()!.n)
+  copy.close()
 })
 
 test('weak topics enter under 70% and leave at 80%', () => {

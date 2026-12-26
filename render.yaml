@@ -1,0 +1,27 @@
+# Render reads this file to create the site. Steps are in HOSTING.md.
+services:
+  - type: web
+    name: nexora-academy
+    runtime: node
+    plan: starter
+    region: singapore # Cannot be changed later.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass
+    disk:
+      name: nexora-data
+      mountPath: /var/data
+      sizeGB: 1 # Can grow later, but not shrink.
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: CLIENT_IP_HEADER
+        value: cf-connecting-ip
+      # Render asks for these three when the site is created.
+      - key: FIRST_STAFF_NAME
+        sync: false
+      - key: FIRST_STAFF_EMAIL
+        sync: false
+      - key: FIRST_STAFF_PASSWORD
+        sync: false

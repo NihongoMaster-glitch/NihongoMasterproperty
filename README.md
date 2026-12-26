@@ -21,17 +21,18 @@ Checks: `npm test`, `npm run lint`, `npm run build`.
 
 ## Put it online
 
-The site is one Node.js program and one data folder.
+[HOSTING.md](HOSTING.md) has the steps for Render, using `render.yaml`. For another host: the site is one Node.js program and one data folder.
 
 | Setting | Meaning |
 | --- | --- |
 | `PORT` | Port to listen on. Default 3000. |
 | `DATA_DIR` | Folder for the database. Default `./data`. It must be on a disk that survives restarts. |
-| `TRUST_PROXY=1` | Set this only when a proxy you control is in front. It is used for sign-in limits. |
+| `CLIENT_IP_HEADER` | Header in which your host puts the visitor's address, used for sign-in limits. Set it only if the host always overwrites it. |
+| `FIRST_STAFF_NAME`, `FIRST_STAFF_EMAIL`, `FIRST_STAFF_PASSWORD` | Creates the first staff account when there is none. |
 
 - Start with `npm start`. This needs HTTPS in front, because the sign-in cookie is sent over HTTPS only.
 - Run one copy of the program. Sign-in limits are kept in memory.
-- Back up `DATA_DIR` every day. It holds names, emails, password hashes and all progress. To copy it safely while the site runs: `sqlite3 nexora.db ".backup backup.db"`.
+- `DATA_DIR` holds names, emails, password hashes and all progress. The site saves a copy in `DATA_DIR/backups` every day and keeps 14.
 
 ## Lesson protection
 
