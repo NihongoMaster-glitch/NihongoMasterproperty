@@ -249,7 +249,7 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
 .land__faq dt { font-weight: 700; color: var(--heading); }
 .land__faq dd { max-width: 65ch; }
 .land__foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-6); padding-block: var(--space-8); }
-.land__foot img { width: 240px; height: auto; }
+.land__foot img { width: min(100%, 300px); height: auto; }
 .land__foot .nx-row { gap: var(--space-5); }
 @media (max-width: 760px) {
   .land__hero, .land__study, .land__faq { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
