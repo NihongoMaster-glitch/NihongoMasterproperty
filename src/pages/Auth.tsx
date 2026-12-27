@@ -12,12 +12,12 @@ export function AuthPage({ children }: { children: ReactNode }) {
     <div className="auth">
       <div className="auth__side">
         <div className="nx-stack">
-          <p className="auth__kanji" lang="ja" aria-hidden="true" style={{ color: 'var(--on-navy)' }}>学ぶ</p>
+          <p className="auth__kanji" lang="ja" aria-hidden="true" style={{ color: 'var(--on-brand)' }}>学ぶ</p>
           <p>Japanese and job skills for your SSW 1 or SSW 2 exam, and for your first day at work in Japan.</p>
         </div>
         <p className="nx-small">Lessons are studied in this site only. Printing is turned off. <Link to="/privacy" style={{ color: 'inherit' }}>Privacy notice</Link></p>
       </div>
-      <main className="auth__form"><Link className="auth__home" to="/"><img className="auth__logo" src="/logo.webp" alt="Nexora Academy first page" width="960" height="286" /></Link>{children}</main>
+      <main className="auth__form"><Link className="auth__home" to="/"><img className="auth__logo" src="/logo.webp" alt="Nexora Academy first page" width="960" height="336" /></Link>{children}</main>
     </div>
   )
 }

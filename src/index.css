@@ -7,16 +7,18 @@
 
 /* Site layout, on top of the design system components. */
 html { background: var(--bg); }
+/* The blend behind the school's logo. Used on the first page, sign-in and logo plates only. */
+:root { --cover: linear-gradient(200deg, var(--brand-light), var(--brand-deep) 65%); }
 .app { min-height: 100vh; display: grid; grid-template-rows: auto 1fr auto; }
 .app .nx-side { position: sticky; top: 0; max-height: 100vh; overflow-y: auto; align-self: start; }
 .app .nx-shell { align-items: stretch; }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 10; }
 .skip:focus { left: 8px; }
-.nx a.nx-brand { color: var(--on-navy); text-decoration: none; display: inline-flex; align-items: center; gap: var(--space-2); }
-.nx-brand img { border-radius: 50%; border: 2px solid var(--on-navy); }
+.nx a.nx-brand { color: var(--on-brand); text-decoration: none; display: inline-flex; align-items: center; gap: var(--space-2); }
+.nx-brand img { border-radius: 50%; }
 .top-name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-top button { white-space: nowrap; }
-.nx .nx-top a:not(.nx-brand) { color: var(--on-navy); }
+.nx .nx-top a:not(.nx-brand) { color: var(--on-brand); }
 
 .grid-2 { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
 .grid-3 { display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); }
@@ -25,18 +27,18 @@ html { background: var(--bg); }
 .lesson { width: 100%; max-width: var(--lesson-width); display: grid; gap: var(--space-6); }
 .skill-card { display: grid; grid-template-columns: auto 1fr; gap: var(--space-4); align-items: center; }
 .nx a.skill-card { display: grid; }
-.today { background: var(--navy); color: var(--on-navy); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; justify-content: space-between; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
-.nx .today h2 { color: var(--on-navy); }
-.today p { color: var(--on-navy-muted); }
-.nx .today a.nx-btn { background: var(--gold); color: var(--on-bright); }
-.today :focus-visible { outline-color: var(--gold) !important; }
+.today { background: var(--brand); color: var(--on-brand); border-radius: var(--radius-lg); padding: var(--space-6); display: flex; justify-content: space-between; align-items: center; gap: var(--space-5); flex-wrap: wrap; }
+.nx .today h2 { color: var(--on-brand); }
+.today p { color: var(--on-brand-muted); }
+.nx .today a.nx-btn { background: var(--accent); color: var(--on-bright); }
+.today :focus-visible { outline-color: var(--accent) !important; }
 .nx-list .nx-btn { white-space: nowrap; }
 .nx-day .nx-class { overflow-wrap: anywhere; }
 
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.auth__side { background: var(--navy); color: var(--on-navy); padding: var(--space-12); display: grid; align-content: space-between; gap: var(--space-8); }
-.nx .auth__side h1, .nx .auth__side h2 { color: var(--on-navy); }
-.auth__side p { color: var(--on-navy-muted); max-width: 44ch; }
+.auth__side { background: var(--cover); color: var(--on-brand); padding: var(--space-12); display: grid; align-content: space-between; gap: var(--space-8); }
+.nx .auth__side h1, .nx .auth__side h2 { color: var(--on-brand); }
+.auth__side p { color: var(--on-brand-muted); max-width: 44ch; }
 .auth__kanji { font: 700 clamp(72px, 12vw, 168px)/1 var(--font-display); letter-spacing: .04em; }
 .nx .auth__form .auth__logo { max-width: 340px; height: auto; margin-bottom: var(--space-8); }
 .auth__form { padding: var(--space-12) var(--space-6); display: grid; align-content: center; justify-items: center; }
@@ -203,26 +205,27 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
   .index th:first-child { border-right: 1px solid var(--line); }
 }
 
-/* The logo has black letters, so it keeps a white ground in the dark theme. */
-@media (prefers-color-scheme: dark) { .nx .auth__form .auth__logo { background: #fff; padding: 12px 16px; border-radius: var(--radius-sm); } }
+/* The logo has white letters, so it always sits on the brand color. */
+.nx .auth__form .auth__logo { background: var(--cover); padding: 18px 22px; border-radius: var(--radius-md); }
 
 /* Staff: on a phone, the buttons for a waiting student go under the name. */
 @media (max-width: 760px) { .nx-list > li:has(> .nx-row) { grid-template-columns: auto minmax(0, 1fr); } .nx-list > li > .nx-row { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; gap: var(--space-4); } }
 
 /* Landing page. All colours come from tokens.css, except the workplace sign, which keeps its real colours. */
-.land { background: var(--surface); min-height: 100vh; }
+.land { position: relative; background: var(--surface); min-height: 100vh; }
 .land__band { padding-inline: max(var(--space-4), calc((100% - var(--page-width)) / 2)); }
-.land__top, .land__hero, .land__foot { background: var(--navy); color: var(--on-navy); }
-.land__top { display: flex; justify-content: space-between; align-items: center; padding-block: var(--space-3); }
+.land__hero, .land__foot { background: var(--cover); }
+.land__top, .land__hero, .land__foot { color: var(--on-brand); }
+.land__top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding-block: var(--space-3); }
 .land__top .nx-brand { display: inline-flex; align-items: center; gap: var(--space-2); font: 700 18px/1.2 var(--font-display); }
-.nx .land__top a, .nx .land__foot a { color: var(--on-navy); display: inline-flex; align-items: center; min-height: var(--tap-target); }
-.nx .land a.land__go { background: var(--gold); color: var(--on-bright); }
-.land .land__see { background: transparent; color: var(--on-navy); border-color: var(--on-navy-muted); }
-.land__top :focus-visible, .land__hero > :first-child :focus-visible, .land__foot :focus-visible { outline-color: var(--gold) !important; }
-.land__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12); align-items: center; padding-block: var(--space-12) calc(var(--space-12) * 1.5); }
-.nx .land__hero h1 { color: var(--on-navy); font-size: clamp(32px, 4.4vw, 52px); line-height: 1.12; }
+.nx .land__top a, .nx .land__foot a { color: var(--on-brand); display: inline-flex; align-items: center; min-height: var(--tap-target); }
+.nx .land a.land__go { background: var(--accent); color: var(--on-bright); }
+.land .land__see { background: transparent; color: var(--on-brand); border-color: var(--on-brand-muted); }
+.land__top :focus-visible, .land__hero > :first-child :focus-visible, .land__foot :focus-visible { outline-color: var(--accent) !important; }
+.land__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12); align-items: center; padding-block: calc(var(--space-12) + 68px) calc(var(--space-12) * 1.5); }
+.nx .land__hero h1 { color: var(--on-brand); font-size: clamp(32px, 4.4vw, 52px); line-height: 1.12; }
 .land__hero > .nx-stack { gap: var(--space-6); }
-.land__hero > .nx-stack p { color: var(--on-navy-muted); font-size: 18px; max-width: 42ch; }
+.land__hero > .nx-stack p { color: var(--on-brand-muted); font-size: 18px; max-width: 42ch; }
 .sign { display: grid; }
 .sign__plate { justify-self: center; width: min(100%, 440px); background: #fff; color: #c4161c; border-radius: 10px; overflow: hidden; text-align: center; box-shadow: 0 0 0 3px #d5dae0, 0 14px 0 -4px #0003; position: relative; z-index: 1; }
 .sign__plate b { display: block; font: 700 clamp(56px, 7.4vw, 92px)/1.35 var(--font-text); white-space: nowrap; padding-bottom: 8px; }
@@ -246,11 +249,11 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
 .land__faq dt { font-weight: 700; color: var(--heading); }
 .land__faq dd { max-width: 65ch; }
 .land__foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-6); padding-block: var(--space-8); }
-.land__foot img { width: 240px; height: auto; background: #fff; padding: 10px 14px; border-radius: var(--radius-sm); }
+.land__foot img { width: 240px; height: auto; }
 .land__foot .nx-row { gap: var(--space-5); }
 @media (max-width: 760px) {
   .land__hero, .land__study, .land__faq { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
-  .land__hero { padding-block: var(--space-6) var(--space-12); }
+  .land__hero { padding-block: calc(var(--space-6) + 68px) var(--space-12); }
   .land__section { padding-block: var(--space-12); }
   .land__steps { grid-template-columns: minmax(0, 1fr); }
   .land__steps > li { grid-template-columns: 40px minmax(0, 1fr); column-gap: var(--space-3); }
