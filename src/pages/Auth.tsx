@@ -17,7 +17,7 @@ export function AuthPage({ children }: { children: ReactNode }) {
         </div>
         <p className="nx-small">Lessons are studied in this site only. Printing is turned off. <Link to="/privacy" style={{ color: 'inherit' }}>Privacy notice</Link></p>
       </div>
-      <main className="auth__form"><Link className="auth__home" to="/"><img className="auth__logo" src="/logo.webp" alt="Nexora Academy first page" width="960" height="336" /></Link>{children}</main>
+      <main className="auth__form"><Link className="auth__home" to="/"><img className="auth__logo" src="/logo.svg" alt="Nexora Academy first page" width="960" height="277" /></Link>{children}</main>
     </div>
   )
 }

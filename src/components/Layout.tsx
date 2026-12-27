@@ -13,7 +13,7 @@ export function TopBar({ children }: { children?: ReactNode }) {
   const { user, signOut } = useSession()
   return (
     <header className="nx-top">
-      <Link to="/" className="nx-brand"><img src="/icon.png" alt="" width="36" height="36" />Nexora Academy</Link>
+      <Link to="/" className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy" width="139" height="40" /></Link>
       <div className="nx-top__end">
         {children}
         {user && <Link to="/account" className="top-name">{user.name.split(' ')[0]}</Link>}

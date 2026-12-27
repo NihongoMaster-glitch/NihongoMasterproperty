@@ -50,7 +50,7 @@ export function Landing() {
   return (
     <div className="land">
       <header className="land__top land__band">
-        <span className="nx-brand"><img src="/icon.png" alt="" width="36" height="36" /><b>Nexora Academy</b></span>
+        <span className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy" width="180" height="52" /></span>
         <Link to="/sign-in">Sign in</Link>
       </header>
       <main>
@@ -108,7 +108,7 @@ export function Landing() {
         </section>
       </main>
       <footer className="land__foot land__band">
-        <img src="/logo.webp" alt="Nexora Academy, Interactive Digital e-learning" width="960" height="336" />
+        <img src="/logo.svg" alt="Nexora Academy, Interactive Digital E-Learning" width="960" height="277" />
         <div className="nx-row"><Link className="nx-btn land__go" to="/register">Create an account</Link><Link to="/sign-in">Sign in</Link><Link to="/privacy">Privacy notice</Link></div>
       </footer>
     </div>

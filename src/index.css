@@ -15,7 +15,7 @@ html { background: var(--bg); }
 .skip { position: absolute; left: -999px; top: 8px; z-index: 10; }
 .skip:focus { left: 8px; }
 .nx a.nx-brand { color: var(--on-brand); text-decoration: none; display: inline-flex; align-items: center; gap: var(--space-2); }
-.nx-brand img { border-radius: 50%; }
+.nx-brand img { display: block; max-width: none; }
 .top-name { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nx-top button { white-space: nowrap; }
 .nx .nx-top a:not(.nx-brand) { color: var(--on-brand); }
@@ -217,7 +217,7 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
 .land__hero, .land__foot { background: var(--cover); }
 .land__top, .land__hero, .land__foot { color: var(--on-brand); }
 .land__top { position: absolute; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding-block: var(--space-3); }
-.land__top .nx-brand { display: inline-flex; align-items: center; gap: var(--space-2); font: 700 18px/1.2 var(--font-display); }
+.land__top .nx-brand { display: inline-flex; align-items: center; }
 .nx .land__top a, .nx .land__foot a { color: var(--on-brand); display: inline-flex; align-items: center; min-height: var(--tap-target); }
 .nx .land a.land__go { background: var(--accent); color: var(--on-bright); }
 .land .land__see { background: transparent; color: var(--on-brand); border-color: var(--on-brand-muted); }
