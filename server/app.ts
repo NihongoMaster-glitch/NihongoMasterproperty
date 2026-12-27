@@ -2,34 +2,20 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
 import { checkPassword, endSessions, hashPassword, Limiter, MIN_PASSWORD, sessionUser, startSession, temporaryPassword, type User } from './auth.ts'
-import { transaction, type Db } from './db.ts'
+import { openFiles, transaction, type Db } from './db.ts'
 import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
+import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
+import { documentsOf, examsOf, profileOf, purchasesOf, recordRoutes } from './records.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
 import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics, lessonIndex, reportAnswers } from './study.ts'
-
-class HttpError extends Error {
-  status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
-}
-const fail = (status: number, message: string): never => { throw new HttpError(status, message) }
-
-interface Ctx { db: Db; user: User; body: Record<string, unknown>; query: URLSearchParams; params: string[]; now: number; res: ServerResponse; ip: string }
-type Access = 'public' | 'signedIn' | 'student' | 'staff'
-type Route = [method: string, path: RegExp, access: Access, handler: (c: Ctx) => unknown]
 
 const COOKIE = 'nexora_session'
 const LESSONS_PER_HOUR = 60
 const DAY = 86_400_000
 
-const text = (v: unknown, label: string, max: number, min = 1) => {
-  const s = typeof v === 'string' ? v.trim() : ''
-  if (s.length < min) fail(400, min > 1 ? `${label} needs at least ${min} characters.` : `Enter ${label.toLowerCase()}.`)
-  if (s.length > max) fail(400, `${label} is too long. Use ${max} characters or fewer.`)
-  return s
-}
 const password = (v: unknown) => {
   const s = typeof v === 'string' ? v : ''
   if (s.length < MIN_PASSWORD) fail(400, `Use a password of at least ${MIN_PASSWORD} characters.`)
@@ -139,11 +125,15 @@ function mockView(c: Ctx, row: MockRow) {
 const needsPrivacy = (u: User) => u.role === 'student' && u.privacy_version !== PRIVACY_VERSION
 
 /** Everything kept about one student. Questions are named by topic only, so lesson text does not leave the site. */
-function personalData(db: Db, id: number) {
+function personalData(db: Db, files: Db, id: number) {
   const all = (sql: string) => db.prepare(sql).all(id)
   const date = (column: string) => `strftime('%Y-%m-%dT%H:%M:%SZ', ${column} / 1000, 'unixepoch')`
   return {
     account: db.prepare(`SELECT name, email, status, requested_module AS requestedModule, ${date('created_at')} AS createdAt, ${date('agreed_at')} AS agreedToLessonRules, privacy_version AS privacyNotice, ${date('privacy_at')} AS agreedToPrivacyNotice, ${date('deletion_asked_at')} AS askedForDeletion FROM users WHERE id = ?`).get(id),
+    profile: profileOf(db, id),
+    documents: documentsOf(files, id),
+    purchases: purchasesOf(db, id),
+    officialExams: examsOf(db, id),
     modules: enrolledModules(db, id),
     lessonsFinished: all(`SELECT lesson_id AS lesson, ${date('at')} AS at FROM lessons_done WHERE user_id = ? ORDER BY at`),
     lessonsOpened: all(`SELECT lesson_id AS lesson, ${date('at')} AS at FROM access_log WHERE user_id = ? ORDER BY id`),
@@ -158,7 +148,7 @@ function personalData(db: Db, id: number) {
 const limits = () => ({ login: new Limiter(8, 15 * 60_000), loginIp: new Limiter(60, 15 * 60_000), register: new Limiter(60, 60 * 60_000) })
 type Limits = ReturnType<typeof limits>
 
-function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, school: School): Route[] {
+function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, school: School, files: Db): Route[] {
   const setCookie = (res: ServerResponse, value: string, clear = false) =>
     res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}${clear ? '; Max-Age=0' : ''}`)
   const me = (u: User) => ({ id: u.id, name: u.name, email: u.email, role: u.role, status: u.status, furigana: !!u.furigana, mustChange: !!u.must_change,
@@ -233,7 +223,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
     // These two stay open to students who are still waiting or have not agreed to a new notice.
     ['GET', /^\/api\/my-data$/, 'signedIn', (c) => {
       c.res.setHeader('Content-Disposition', 'attachment; filename="nexora-academy-my-data.json"')
-      return personalData(c.db, c.user.id)
+      return personalData(c.db, files, c.user.id)
     }],
     ['POST', /^\/api\/deletion-request$/, 'signedIn', (c) => {
       if (c.user.role !== 'student') fail(403, 'This is for student accounts.')
@@ -415,6 +405,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
     ['DELETE', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
       const u = student(c, c.params[0])
       if (u.status === 'active') fail(400, 'Close the account first, then delete it.')
+      files.prepare('DELETE FROM documents WHERE user_id = ?').run(u.id)
       c.db.prepare('DELETE FROM users WHERE id = ?').run(u.id)
       return { ok: true }
     }],
@@ -455,31 +446,44 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const r = c.db.prepare('UPDATE submissions SET feedback = ?, feedback_at = ? WHERE id = ?').run(text(c.body.feedback, 'Your feedback', 2000), c.now, idOf(c.params[0]))
       return r.changes ? { ok: true } : fail(404, 'Writing not found.')
     }],
+    ...recordRoutes(files, student),
   ]
 }
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' }
 
-async function readBody(req: IncomingMessage) {
-  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) fail(415, 'Send JSON.')
+async function readBytes(req: IncomingMessage, max: number, tooBig: string) {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of req) {
     size += (chunk as Buffer).length
-    if (size > 64 * 1024) fail(413, 'That is too long.')
+    if (size > max) fail(413, tooBig)
     chunks.push(chunk as Buffer)
   }
+  return Buffer.concat(chunks)
+}
+async function readFile(req: IncomingMessage, max: number) {
+  // A browser cannot send this type from another site without asking first.
+  if (req.headers['content-type'] !== 'application/octet-stream') fail(415, 'Send a file.')
+  return readBytes(req, max, `This file is too big. Use a file of ${max / 1024 / 1024} MB or less.`)
+}
+async function readBody(req: IncomingMessage) {
+  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) fail(415, 'Send JSON.')
+  const bytes = await readBytes(req, 64 * 1024, 'That is too long.')
   try {
-    const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+    const v = JSON.parse(bytes.toString('utf8') || '{}')
     return v && typeof v === 'object' ? (v as Record<string, unknown>) : {}
   } catch { return fail(400, 'Send valid JSON.') }
 }
 
 export interface School { legalName?: string; privacyContact?: string }
-export interface AppOptions { db: Db; school?: School; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
+export interface AppOptions { db: Db; files?: Db; school?: School; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
 
-export function createApp({ db, staticDir, secure = false, ipHeader, school = {}, clock = Date.now }: AppOptions) {
-  const table = routes(limits(), secure, hashPassword(temporaryPassword()), school)
+export function createApp({ db, files = openFiles(':memory:'), staticDir, secure = false, ipHeader, school = {}, clock = Date.now }: AppOptions) {
+  const table = routes(limits(), secure, hashPassword(temporaryPassword()), school, files)
+  // After an older backup is restored, a student number can be used again. Files without their student go first.
+  const known = new Set((db.prepare('SELECT id FROM users').all() as { id: number }[]).map((u) => u.id))
+  for (const { id } of files.prepare('SELECT DISTINCT user_id id FROM documents').all() as { id: number }[]) if (!known.has(id)) files.prepare('DELETE FROM documents WHERE user_id = ?').run(id)
 
   return async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://local')
@@ -508,7 +512,7 @@ export function createApp({ db, staticDir, secure = false, ipHeader, school = {}
       const user = token ? sessionUser(db, token, now) : null
       const matches = table.flatMap((r) => { const m = r[1].exec(url.pathname); return m ? [{ r, params: m.slice(1) }] : [] })
       const hit = matches.find((m) => m.r[0] === method) ?? fail(matches.length ? 405 : 404, 'Page not found.')
-      const [, , access, handler] = hit.r
+      const [, , access, handler, upload] = hit.r
       if (access !== 'public') {
         if (!user) return send(401, { error: 'Please sign in again.' })
         if (access !== 'signedIn' || url.pathname.startsWith('/api/lessons/')) {
@@ -519,8 +523,11 @@ export function createApp({ db, staticDir, secure = false, ipHeader, school = {}
         if ((access === 'student' || access === 'staff') && user.role !== access) fail(403, 'This page is not for your account.')
       }
       const forwarded = ipHeader ? String(req.headers[ipHeader] ?? '').split(',').at(-1)?.trim() : ''
-      const body = method === 'POST' ? await readBody(req) : {}
-      send(200, await handler({ db, user: user as User, body, query: url.searchParams, params: hit.params, now, res, ip: forwarded || (req.socket.remoteAddress ?? '') }))
+      const file = upload ? await readFile(req, upload) : Buffer.alloc(0)
+      const body = method === 'POST' && !upload ? await readBody(req) : {}
+      const value = await handler({ db, user: user as User, body, file, query: url.searchParams, params: hit.params, now, res, ip: forwarded || (req.socket.remoteAddress ?? '') })
+      // A download has already been sent by its handler.
+      if (value !== undefined) send(200, value)
     } catch (e) {
       if (e instanceof HttpError) return send(e.status, { error: e.message })
       console.error(e)

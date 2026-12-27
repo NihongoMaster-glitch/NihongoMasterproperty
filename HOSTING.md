@@ -36,7 +36,9 @@ In Render, open **Settings**, then **Custom Domains**, and add an address such a
 
 The site saves a complete copy of its data each day in `/var/data/backups` and keeps the last 14. Render also takes a daily snapshot of the disk.
 
-Both are kept with Render. Once a month, download the newest file from `/var/data/backups` using the SSH details in Render, and keep it somewhere private. It holds student names and emails.
+Student files (certificates, resumes and other documents) are in `/var/data/files.db`. They are not in the daily copies, so a removed file is really gone from them. Render's disk snapshot covers them. All student files together can use up to 400 MB of the 1 GB disk.
+
+Both are kept with Render. Once a month, download the newest file from `/var/data/backups` using the SSH details in Render, and keep it somewhere private. It holds student names, emails, addresses and payment records.
 
 The privacy notice says deleted students stay in backups for up to 14 days. So keep only the newest downloaded copy, and after deleting a student, replace it within 14 days. If you ever restore a backup, delete again any student who was deleted after it was made.
 

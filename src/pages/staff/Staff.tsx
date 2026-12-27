@@ -4,6 +4,7 @@ import { api, message, type Activity, type PrivacyInfo, type ModuleInfo, type Mo
 import { ErrorText, Field, Loading, Notice, PageHead, Progress, Select } from '../../components/ui.tsx'
 import { dayName, formatDate, formatTime, groupBy, plural } from '../../format.ts'
 import { useLoad } from '../../useLoad.ts'
+import { StudentRecords } from './Records.tsx'
 
 interface Options { modules: ModuleInfo[]; lessons: { id: string; title: string; group: string }[] }
 const moduleName = (m: ModuleInfo) => `SSW ${m.level} ${m.name}`
@@ -107,10 +108,11 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
           {s.activity.length ? <ul className="nx-list">{s.activity.map((a) => <li key={a.id}><span className="nx-small nx-muted">{dayName(a.at)}</span><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.detail}</span></div><span /></li>)}</ul> : <p className="nx-muted">Nothing yet.</p>}
         </section>
       </div>
+      <StudentRecords id={s.id} modules={options.modules} onModule={(m) => { setMods((x) => (x.includes(m) ? x : [...x, m])); reload() }} />
       {s.status !== 'active' && (
         <form className="nx-card nx-stack" onSubmit={(e) => void remove(e)}>
           <h2>Delete this account for good</h2>
-          <p>This removes the name, email, progress, answers and writing. It cannot be undone. Daily backups made before today still hold them for up to 14 days.</p>
+          <p>This removes the name, email, profile, files, payments, progress, answers and writing. It cannot be undone. Download any payment records you must keep for tax first. Daily backups made before today still hold everything except the files for up to 14 days.</p>
           <Field label={`Type the student's full name to confirm: ${s.name}`} value={typed} autoComplete="off" onChange={(e) => setTyped(e.target.value)} />
           <div><button className="nx-btn nx-btn--outline" disabled={typed.trim() !== s.name}>Delete account and data</button></div>
         </form>

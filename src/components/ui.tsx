@@ -1,4 +1,4 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { useUser } from '../session.tsx'
 import type { Track } from '../api.ts'
 
@@ -45,6 +45,16 @@ export function Field({ label, help, error, ...input }: { label: string; help?: 
       <label htmlFor={id}>{label}</label>
       <input {...input} id={id} className="nx-input" aria-invalid={error ? true : undefined} aria-describedby={help || error ? `${id}-h` : undefined} />
       {(error || help) && <p id={`${id}-h`} className={error ? 'nx-field__error' : 'nx-field__help'}>{error ?? help}</p>}
+    </div>
+  )
+}
+export function TextArea({ label, help, ...input }: { label: string; help?: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId()
+  return (
+    <div className="nx-field">
+      <label htmlFor={id}>{label}</label>
+      <textarea {...input} id={id} className="nx-input" aria-describedby={help ? `${id}-h` : undefined} />
+      {help && <p id={`${id}-h`} className="nx-field__help">{help}</p>}
     </div>
   )
 }

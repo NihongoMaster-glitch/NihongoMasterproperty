@@ -83,7 +83,7 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
   .nx-top { padding: 8px var(--space-4); gap: var(--space-3); }
   .nx-brand { font-size: 17px; }
   .nx-top__end { gap: var(--space-3); }
-  .nx-top .sign-out { display: none; }
+  .nx-top .sign-out, .nx-top:has(.menu-button) .top-name { display: none; }
   .nx-list > li > .nx-row { flex-direction: column; gap: 6px; }
   .auth { grid-template-columns: minmax(0, 1fr); min-height: 0; }
   .auth__side { order: 1; padding: var(--space-6) var(--space-4); gap: var(--space-3); }
@@ -259,4 +259,51 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
   .land__steps > li { grid-template-columns: 40px minmax(0, 1fr); column-gap: var(--space-3); }
   .land__steps > li::before { grid-row: span 2; }
   .land__skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Menu: icons only when closed on a computer, a panel over the page on a phone. */
+.nx-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.nx-top .menu-button { flex: none; width: var(--tap-target); padding: 0; border-color: transparent; display: grid; place-items: center; }
+.nx-top .menu-button:hover { border-color: var(--on-brand-muted); }
+@media (min-width: 761px) {
+  .nx-top:has(.menu-button) { padding-left: 14px; }
+  .nx-side[data-open=false] { width: 72px; gap: var(--space-3); }
+  .nx-side[data-open=false] > div + div { border-top: 1px solid var(--line); padding-top: var(--space-3); }
+  .nx-side[data-open=false] h2, .nx-side[data-open=false] .menu-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nx-side[data-open=false] a { justify-content: center; }
+}
+@media (max-width: 760px) {
+  .app .nx-side { position: fixed; inset: 60px auto 0 0; align-self: stretch; z-index: 20; width: min(300px, 84vw); min-height: 0; max-height: none; padding-bottom: var(--space-8); box-shadow: var(--shadow-raised); overscroll-behavior: contain; }
+  /* Keeps the close button in reach while the menu is open. */
+  .app:has(#menu[data-open=true]) .nx-top { position: sticky; top: 0; z-index: 21; }
+  .menu-shade { position: fixed; inset: 0; z-index: 19; background: #02192399; }
+}
+
+/* My Profile, My Account and My Examination */
+.profile { display: grid; gap: var(--space-5); max-width: 860px; }
+.profile__save { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.nx .profile textarea { min-height: 104px; }
+.nx .nx-input[readonly] { background: var(--surface-2); }
+.nx .entry { display: grid; grid-template-columns: 2fr 2fr 1.2fr auto; gap: var(--space-3); align-items: end; }
+.nx .entry + .entry { border-top: 1px solid var(--line); padding-top: var(--space-4); }
+.add-file { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto; gap: var(--space-4); align-items: start; }
+.add-file > .nx-btn { margin-top: 28px; }
+.exam-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-4); align-items: center; }
+.nx .nx-list > li.exam-row { grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3); }
+.exam-row .nx-input { width: auto; }
+.profile-facts { display: grid; gap: var(--space-3); }
+.profile-facts > div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: var(--space-3); }
+.profile-facts dt { color: var(--muted); }
+.profile-facts dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+.add-payment summary { min-height: var(--tap-target); display: inline-flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--track); }
+.add-payment[open] summary { margin-bottom: var(--space-3); }
+@media (max-width: 760px) {
+  .nx .entry, .add-file, .profile-facts > div { grid-template-columns: minmax(0, 1fr); }
+  .profile-facts > div { gap: 0; }
+  .add-file > .nx-btn { margin-top: 0; justify-self: start; }
+  .nx .entry > .nx-btn { justify-self: start; }
+  .exam-head { grid-template-columns: auto minmax(0, 1fr); }
+  .exam-head > .nx-btn { grid-column: 1 / -1; justify-self: start; }
+  .nx .nx-list > li.exam-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .exam-row > div { grid-column: 1 / -1; }
 }

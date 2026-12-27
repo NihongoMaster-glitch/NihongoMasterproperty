@@ -1,13 +1,14 @@
 import { createServer } from 'node:http'
 import { join, resolve } from 'node:path'
 import { createApp } from './app.ts'
-import { dataDir, openDataDb } from './config.ts'
+import { dataDir, openDataDb, openDataFiles } from './config.ts'
 import { backupDaily } from './db.ts'
 import { createFirstStaff } from './staff.ts'
 
 const production = process.env.NODE_ENV === 'production'
 const port = Number(process.env.PORT ?? 3000)
 const db = openDataDb()
+const files = openDataFiles()
 if (await createFirstStaff(db, process.env)) console.log('First staff account created.')
 
 const backup = () => {
@@ -16,7 +17,7 @@ const backup = () => {
 backup()
 const timer = setInterval(backup, 60 * 60_000)
 
-const app = createApp({ db, staticDir: resolve('dist'), secure: production,
+const app = createApp({ db, files, staticDir: resolve('dist'), secure: production,
   school: { legalName: process.env.SCHOOL_LEGAL_NAME, privacyContact: process.env.PRIVACY_CONTACT },
   ipHeader: process.env.CLIENT_IP_HEADER?.toLowerCase() })
 const server = createServer((req, res) => void app(req, res))
@@ -24,7 +25,7 @@ server.listen(port, () => console.log(`Nexora Academy is running on port ${port}
 
 const stop = () => {
   clearInterval(timer)
-  server.close(() => { db.close(); process.exit(0) })
+  server.close(() => { db.close(); files.close(); process.exit(0) })
   setTimeout(() => server.closeAllConnections(), 5000).unref()
 }
 process.on('SIGTERM', stop)

@@ -1,6 +1,8 @@
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { StaffLayout, StudentLayout } from './components/Layout.tsx'
 import { Account } from './pages/Account.tsx'
+import { Examination } from './pages/Examination.tsx'
+import { ProfilePage } from './pages/Profile.tsx'
 import { MustChange, Register, SignIn, Waiting } from './pages/Auth.tsx'
 import { Landing } from './pages/Landing.tsx'
 import { Dashboard } from './pages/Dashboard.tsx'
@@ -52,6 +54,8 @@ export default function App() {
     <Routes>
       <Route element={<StudentLayout />}>
         <Route index element={<Dashboard />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="examination" element={<Examination />} />
         <Route path="review" element={<DailyReview />} />
         <Route path="assignments" element={<Assignments />} />
         <Route path="activity" element={<ActivityPage />} />

@@ -1,0 +1,156 @@
+import { parseModuleId } from './content/categories.ts'
+import { transaction, type Db } from './db.ts'
+import { fail, text, type Ctx, type Route } from './http.ts'
+
+const MB = 1024 * 1024
+export const FILE_MAX = 4 * MB
+const FILES_PER_STUDENT = 12
+const BYTES_PER_STUDENT = 20 * MB
+/** Leaves room on a 1 GB disk for the database and its daily copies. */
+const BYTES_IN_ALL = 400 * MB
+
+export const DOCUMENT_KINDS = ['certificate', 'resume', 'id', 'other']
+export const LEVELS = ['none', 'kana', 'N5', 'N4', 'JFT-Basic A2', 'N3', 'N2', 'N1']
+export const METHODS = ['Cash', 'Bank transfer', 'GCash', 'Maya', 'PayPay', 'Credit or debit card', 'Convenience store', 'Other']
+export const CURRENCIES = ['PHP', 'JPY', 'USD', 'IDR', 'VND', 'NPR', 'MMK']
+const PURCHASE_STATUS = ['paid', 'waiting', 'refunded']
+const EXAM_STATUS = ['planned', 'waiting', 'passed', 'failed']
+
+const optional = (v: unknown, label: string, max: number) => (typeof v === 'string' && v.trim() ? text(v, label, max) : '')
+const oneOf = (v: unknown, list: string[], label: string) => (list.includes(v as string) ? (v as string) : fail(400, `Choose ${label}.`))
+function day(v: unknown, label: string) {
+  const s = String(v ?? '')
+  const t = /^(19|20)\d\d-\d\d-\d\d$/.test(s) ? Date.parse(`${s}T00:00:00Z`) : NaN
+  return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s ? fail(400, `Choose ${label}.`) : s
+}
+
+interface Entry { title: string; place: string; years: string }
+function entries(v: unknown, label: string): Entry[] {
+  if (!Array.isArray(v)) return []
+  if (v.length > 12) fail(400, `${label}: add up to 12.`)
+  return v.map((e: Partial<Entry> | null) => ({ title: optional(e?.title, label, 160), place: optional(e?.place, label, 160), years: optional(e?.years, label, 60) }))
+    .filter((e) => e.title || e.place || e.years)
+}
+
+const EMPTY = { nameJa: '', phone: '', messenger: '', address: '', birthDate: '', nationality: '', goal: '', level: 'none', education: [] as Entry[], work: [] as Entry[], other: '' }
+export function profileOf(db: Db, userId: number) {
+  const row = db.prepare('SELECT data, updated_at FROM profiles WHERE user_id = ?').get(userId) as { data: string; updated_at: number } | undefined
+  return { ...EMPTY, ...(row ? (JSON.parse(row.data) as typeof EMPTY) : {}), updatedAt: row?.updated_at ?? null }
+}
+
+export const documentsOf = (files: Db, userId: number) => files.prepare('SELECT id, name, kind, size, at FROM documents WHERE user_id = ? ORDER BY id DESC').all(userId)
+export const purchasesOf = (db: Db, userId: number) =>
+  (db.prepare('SELECT id, item, module_id moduleId, amount, currency, paid_on paidOn, method, account, reference, status FROM purchases WHERE user_id = ? ORDER BY paid_on DESC, id DESC').all(userId) as { amount: number }[])
+    .map((p) => ({ ...p, amount: p.amount / 100 }))
+export const examsOf = (db: Db, userId: number) => db.prepare('SELECT id, name, date, status, score FROM exams WHERE user_id = ? ORDER BY date DESC, id DESC').all(userId)
+
+/** The file's own first bytes decide its type, not its name. */
+function fileType(b: Buffer, name: string) {
+  const head = b.subarray(0, 8).toString('latin1')
+  if (head.startsWith('%PDF-')) return ['.pdf', 'application/pdf']
+  if (head.startsWith('\xff\xd8\xff')) return ['.jpg', 'image/jpeg']
+  if (head.startsWith('\x89PNG\r\n\x1a\n')) return ['.png', 'image/png']
+  if (head.startsWith('PK\x03\x04') && /\.docx$/i.test(name)) return ['.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']
+  return fail(400, 'Choose a PDF, JPG, PNG or Word (.docx) file.')
+}
+
+function sendFile(c: Ctx, files: Db, userId: number, id: string) {
+  const f = files.prepare('SELECT name, type, body FROM documents WHERE id = ? AND user_id = ?').get(Number(id), userId) as { name: string; type: string; body: Uint8Array } | undefined
+  if (!f) return fail(404, 'This file was not found.')
+  c.res.setHeader('Content-Type', f.type)
+  // Always saved as a file, so nothing a student uploads can run inside the site.
+  c.res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(f.name).replace(/['()*]/g, (x) => `%${x.charCodeAt(0).toString(16)}`)}`)
+  c.res.end(Buffer.from(f.body))
+}
+
+export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: number }): Route[] {
+  const ok = { ok: true }
+  return [
+    ['GET', /^\/api\/profile$/, 'student', (c) => ({ ...profileOf(c.db, c.user.id), documents: documentsOf(files, c.user.id) })],
+    ['POST', /^\/api\/profile$/, 'student', (c) => {
+      const b = c.body
+      const name = text(b.name, 'Your full name', 100)
+      const data: typeof EMPTY = {
+        nameJa: optional(b.nameJa, 'Your name in Japanese', 100), phone: optional(b.phone, 'Your phone number', 40), messenger: optional(b.messenger, 'Your other contact', 120),
+        address: optional(b.address, 'Your address', 300), birthDate: b.birthDate ? day(b.birthDate, 'your date of birth') : '', nationality: optional(b.nationality, 'Your nationality', 60),
+        goal: optional(b.goal, 'Your goal', 600), level: oneOf(b.level, LEVELS, 'your Nihongo level'),
+        education: entries(b.education, 'Education'), work: entries(b.work, 'Work experience'), other: optional(b.other, 'Other information', 1000),
+      }
+      transaction(c.db, () => {
+        c.db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, c.user.id)
+        c.db.prepare('INSERT INTO profiles VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at').run(c.user.id, JSON.stringify(data), c.now)
+      })
+      return { name }
+    }],
+
+    ['POST', /^\/api\/documents$/, 'student', (c) => {
+      const kind = oneOf(c.query.get('kind'), DOCUMENT_KINDS, 'what kind of file this is')
+      const given = (c.query.get('name') ?? '').replace(/[\p{Cc}/\\]/gu, ' ').trim()
+      const [ext, type] = fileType(c.file, given)
+      const name = `${given.replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 100) || 'File'}${ext}`
+      const mine = files.prepare('SELECT COUNT(*) n, COALESCE(SUM(size), 0) size FROM documents WHERE user_id = ?').get(c.user.id) as { n: number; size: number }
+      if (mine.n >= FILES_PER_STUDENT) fail(400, `You can keep ${FILES_PER_STUDENT} files. Remove one first.`)
+      if (mine.size + c.file.length > BYTES_PER_STUDENT) fail(400, `Your files can be ${BYTES_PER_STUDENT / MB} MB in all. Remove one first.`)
+      const all = files.prepare('SELECT COALESCE(SUM(size), 0) size FROM documents').get() as { size: number }
+      if (all.size + c.file.length > BYTES_IN_ALL) fail(507, 'The school’s file space is full. Please tell Nexora Academy staff.')
+      files.prepare('INSERT INTO documents (user_id, name, kind, type, size, body, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(c.user.id, name, kind, type, c.file.length, c.file, c.now)
+      return ok
+    }, FILE_MAX],
+    ['GET', /^\/api\/documents\/(\d+)$/, 'student', (c) => sendFile(c, files, c.user.id, c.params[0])],
+    ['DELETE', /^\/api\/documents\/(\d+)$/, 'student', (c) => { files.prepare('DELETE FROM documents WHERE id = ? AND user_id = ?').run(Number(c.params[0]), c.user.id); return ok }],
+
+    ['GET', /^\/api\/purchases$/, 'student', (c) => purchasesOf(c.db, c.user.id)],
+
+    ['GET', /^\/api\/exams$/, 'student', (c) => examsOf(c.db, c.user.id)],
+    ['POST', /^\/api\/exams$/, 'student', (c) => {
+      const n = c.db.prepare('SELECT COUNT(*) n FROM exams WHERE user_id = ?').get(c.user.id) as { n: number }
+      if (n.n >= 50) fail(400, 'You can keep 50 exams. Remove one first.')
+      c.db.prepare('INSERT INTO exams (user_id, name, date, status, score) VALUES (?, ?, ?, ?, ?)')
+        .run(c.user.id, text(c.body.name, 'The exam name', 120), day(c.body.date, 'the exam date'), oneOf(c.body.status, EXAM_STATUS, 'the result'), optional(c.body.score, 'The score', 40))
+      return ok
+    }],
+    ['POST', /^\/api\/exams\/(\d+)$/, 'student', (c) => {
+      const r = c.db.prepare('UPDATE exams SET status = ?, score = ? WHERE id = ? AND user_id = ?')
+        .run(oneOf(c.body.status, EXAM_STATUS, 'the result'), optional(c.body.score, 'The score', 40), Number(c.params[0]), c.user.id)
+      return r.changes ? ok : fail(404, 'This exam was not found.')
+    }],
+    ['DELETE', /^\/api\/exams\/(\d+)$/, 'student', (c) => { c.db.prepare('DELETE FROM exams WHERE id = ? AND user_id = ?').run(Number(c.params[0]), c.user.id); return ok }],
+
+    ['GET', /^\/api\/staff\/students\/(\d+)\/records$/, 'staff', (c) => {
+      const { id } = student(c, c.params[0])
+      return { profile: profileOf(c.db, id), documents: documentsOf(files, id), purchases: purchasesOf(c.db, id), exams: examsOf(c.db, id) }
+    }],
+    ['GET', /^\/api\/staff\/students\/(\d+)\/documents\/(\d+)$/, 'staff', (c) => sendFile(c, files, student(c, c.params[0]).id, c.params[1])],
+    ['POST', /^\/api\/staff\/students\/(\d+)\/purchases$/, 'staff', (c) => {
+      const { id } = student(c, c.params[0])
+      const b = c.body
+      const amount = Number(b.amount)
+      if (typeof b.amount !== 'string' || !/^\d{1,9}(\.\d{1,2})?$/.test(b.amount) || !(amount > 0)) fail(400, 'Enter the amount as a number, like 1500 or 1500.50.')
+      const mod = b.moduleId ? String(b.moduleId) : null
+      if (mod && !parseModuleId(mod)) fail(400, 'Choose a module from the list.')
+      const account = optional(b.account, 'The payment account', 80)
+      const reference = optional(b.reference, 'The receipt number', 60)
+      if (/\d{7}/.test(account.replace(/[\s-]/g, ''))) fail(400, 'For safety, enter only the last 4 digits of the payment account.')
+      if (/^\d{13,19}$/.test(reference.replace(/[\s-]/g, '')) && b.method === 'Credit or debit card') fail(400, 'Enter the receipt number, not the card number.')
+      const status = oneOf(b.status, PURCHASE_STATUS, 'the payment status')
+      const row = [id, text(b.item, 'What was bought', 160), mod, Math.round(amount * 100), oneOf(b.currency, CURRENCIES, 'a currency'), day(b.paidOn, 'the date'), oneOf(b.method, METHODS, 'how it was paid'), account, reference, status, c.now]
+      transaction(c.db, () => {
+        c.db.prepare('INSERT INTO purchases (user_id, item, module_id, amount, currency, paid_on, method, account, reference, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(...row)
+        if (mod && status === 'paid') openModule(c.db, id, mod)
+      })
+      return ok
+    }],
+    ['POST', /^\/api\/staff\/purchases\/(\d+)$/, 'staff', (c) => {
+      const status = oneOf(c.body.status, PURCHASE_STATUS, 'the payment status')
+      const p = c.db.prepare('SELECT user_id, module_id FROM purchases WHERE id = ?').get(Number(c.params[0])) as { user_id: number; module_id: string | null } | undefined
+      if (!p) return fail(404, 'This payment was not found.')
+      transaction(c.db, () => {
+        c.db.prepare('UPDATE purchases SET status = ? WHERE id = ?').run(status, Number(c.params[0]))
+        if (p.module_id && status === 'paid') openModule(c.db, p.user_id, p.module_id)
+      })
+      return ok
+    }],
+    ['DELETE', /^\/api\/staff\/purchases\/(\d+)$/, 'staff', (c) => { c.db.prepare('DELETE FROM purchases WHERE id = ?').run(Number(c.params[0])); return ok }],
+  ]
+}
+const openModule = (db: Db, userId: number, id: string) => db.prepare('INSERT OR IGNORE INTO enrollments VALUES (?, ?)').run(userId, id)

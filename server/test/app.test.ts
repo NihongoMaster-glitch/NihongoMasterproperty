@@ -9,12 +9,14 @@ import { createApp } from '../app.ts'
 import { hashPassword } from '../auth.ts'
 import { CATEGORIES, moduleId } from '../content/categories.ts'
 import { lessonById, LESSONS, MODULES, mockPool, questionById } from '../content/index.ts'
-import { backupDaily, openDb, type Db } from '../db.ts'
+import { backupDaily, openDb, openFiles, type Db } from '../db.ts'
 import { PRIVACY_VERSION } from '../privacy.ts'
+import { FILE_MAX } from '../records.ts'
 import { changes, niceMax, weekly } from '../../src/report.ts'
 import { weakTopics } from '../study.ts'
 
 const DAY = 86_400_000
+const files = openFiles(':memory:')
 let db: Db, server: Server, base: string
 let now = Date.UTC(2027, 0, 4, 9)
 
@@ -27,7 +29,7 @@ function client() {
     if (set) cookie = set.split(';')[0]
     return { status: res.status, set, body: (await res.json()) as any }
   }
-  return { get: (p: string) => call('GET', p), post: (p: string, b: unknown = {}, h?: Record<string, string>) => call('POST', p, b, h), del: (p: string) => call('DELETE', p) }
+  return { get cookie() { return cookie }, get: (p: string) => call('GET', p), post: (p: string, b: unknown = {}, h?: Record<string, string>) => call('POST', p, b, h), del: (p: string) => call('DELETE', p) }
 }
 type Client = ReturnType<typeof client>
 const form = (email: string, extra = {}) => ({ name: 'Test Student', email, password: 'correct horse battery', level: 1, category: 'agriculture', agreed: true, privacy: PRIVACY_VERSION, ...extra })
@@ -52,7 +54,7 @@ before(async () => {
   db.prepare("INSERT INTO users (name, email, password, role, status, created_at) VALUES ('Staff', 'staff@example.com', ?, 'staff', 'active', 0)").run(await hashPassword('staff password 123'))
   const dist = mkdtempSync(join(tmpdir(), 'nexora-'))
   writeFileSync(join(dist, 'index.html'), 'app page')
-  const app = createApp({ db, staticDir: dist, clock: () => now })
+  const app = createApp({ db, files, staticDir: dist, clock: () => now })
   server = createServer((q, s) => void app(q, s)).listen(0, '127.0.0.1')
   await new Promise((r) => server.once('listening', r))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -338,4 +340,90 @@ test('lesson index: first try, latest try and only the student\'s own modules', 
   const language = (await c.get('/api/index/language')).body
   assert.equal(language.length, 56)
   assert.ok(language.every((r: { answers: number; now: null }) => r.answers === 0 && r.now === null))
+})
+
+test('profile: saved for the student, checked, and closed to other students', async () => {
+  assert.equal((await staff.post('/api/login', { email: 'staff@example.com', password: 'staff password 123' })).status, 200)
+  const c = await newStudent('profile@example.com'), other = await newStudent('profile2@example.com')
+  assert.equal((await c.get('/api/profile')).body.level, 'none')
+  const p = { name: 'New Name', phone: '0917 000 0000', level: 'N5', birthDate: '2001-02-03', education: [{ title: 'Nursing', place: 'City College', years: '2019 to 2022' }, { title: ' ', place: '', years: '' }], work: 'x' }
+  assert.equal((await c.post('/api/profile', p)).status, 200)
+  const saved = (await c.get('/api/profile')).body
+  assert.deepEqual([saved.phone, saved.level, saved.education.length, saved.work.length], ['0917 000 0000', 'N5', 1, 0])
+  assert.equal((await c.get('/api/me')).body.user.name, 'New Name')
+  for (const bad of [{ name: '' }, { level: 'N9' }, { birthDate: '2001-02-31' }, { goal: 'x'.repeat(601) }]) assert.equal((await c.post('/api/profile', { ...p, ...bad })).status, 400)
+  assert.equal((await other.get('/api/profile')).body.phone, '')
+  assert.equal((await other.get(`/api/staff/students/${c.id}/records`)).status, 403)
+  assert.equal((await staff.get(`/api/staff/students/${c.id}/records`)).body.profile.phone, '0917 000 0000')
+})
+
+const PDF = Buffer.from('%PDF-1.4 sample')
+const upload = (c: { cookie: string }, name: string, file: Buffer, type = 'application/octet-stream') =>
+  fetch(`${base}/api/documents?${new URLSearchParams({ kind: 'certificate', name })}`, { method: 'POST', headers: { cookie: c.cookie, 'Content-Type': type }, body: new Uint8Array(file) })
+
+test('files: only safe types, only the owner and staff can open them, and deleting the account removes them', async () => {
+  const c = await newStudent('files@example.com'), other = await newStudent('files2@example.com')
+  assert.equal((await upload(c, '../N5 "証明書".exe', PDF)).status, 200)
+  assert.equal((await upload(c, 'page.pdf', Buffer.from('<script>alert(1)</script>'))).status, 400)
+  assert.equal((await upload(c, 'a.pdf', PDF, 'text/plain')).status, 415)
+  assert.equal((await upload(c, 'big.pdf', Buffer.concat([PDF, Buffer.alloc(FILE_MAX)]))).status, 413)
+  assert.equal((await upload({ cookie: '' }, 'a.pdf', PDF)).status, 401)
+  const [f] = (await c.get('/api/profile')).body.documents
+  assert.equal(f.name, '.. N5 "証明書".pdf')
+  const open = (who: { cookie: string }, path: string) => fetch(base + path, { headers: { cookie: who.cookie } })
+  const mine = await open(c, `/api/documents/${f.id}`)
+  assert.equal(await mine.text(), PDF.toString())
+  assert.match(mine.headers.get('content-disposition')!, /^attachment;/)
+  assert.equal(mine.headers.get('x-content-type-options'), 'nosniff')
+  assert.equal((await open(other, `/api/documents/${f.id}`)).status, 404)
+  assert.equal((await open(staff, `/api/staff/students/${c.id}/documents/${f.id}`)).status, 200)
+  assert.equal((await open(staff, `/api/staff/students/${other.id}/documents/${f.id}`)).status, 404)
+  await other.del(`/api/documents/${f.id}`)
+  assert.equal((await c.get('/api/profile')).body.documents.length, 1)
+  for (let i = 1; i < 12; i++) assert.equal((await upload(c, `${i}.pdf`, PDF)).status, 200)
+  assert.equal((await upload(c, '13.pdf', PDF)).status, 400)
+  const count = () => (files.prepare('SELECT COUNT(*) n FROM documents WHERE user_id = ?').get(c.id) as { n: number }).n
+  assert.equal(count(), 12)
+  await staff.post(`/api/staff/students/${c.id}`, { status: 'suspended', modules: [] })
+  assert.equal((await staff.del(`/api/staff/students/${c.id}`)).status, 200)
+  assert.equal(count(), 0)
+})
+
+test('files left by a student who is not in a restored backup are removed at start', () => {
+  const store = openFiles(':memory:')
+  store.prepare("INSERT INTO documents (user_id, name, kind, type, size, body, at) VALUES (9999, 'a.pdf', 'id', 'application/pdf', 1, x'00', 0)").run()
+  createApp({ db, files: store })
+  assert.equal((store.prepare('SELECT COUNT(*) n FROM documents').get() as { n: number }).n, 0)
+})
+
+test('payments: staff record them, a paid module opens, and card numbers are refused', async () => {
+  const c = await newStudent('pay@example.com', []), other = await newStudent('pay2@example.com', [])
+  const pay = { item: 'SSW 1 Agriculture', moduleId: 'ssw1-agriculture', amount: '1500.50', currency: 'PHP', paidOn: '2027-01-02', method: 'GCash', account: 'ends in 1234', reference: 'R-1', status: 'waiting' }
+  const add = (extra = {}) => staff.post(`/api/staff/students/${c.id}/purchases`, { ...pay, ...extra })
+  assert.equal((await c.post(`/api/staff/students/${c.id}/purchases`, pay)).status, 403)
+  for (const bad of [{ amount: '0' }, { amount: '1.234' }, { amount: 'abc' }, { currency: 'XXX' }, { paidOn: 'today' }, { account: '4111 1111 1111 1111' }, { method: 'Credit or debit card', reference: '4111-1111-1111-1111' }, { moduleId: 'nope' }]) assert.equal((await add(bad)).status, 400, JSON.stringify(bad))
+  assert.equal((await add()).status, 200)
+  const [p] = (await c.get('/api/purchases')).body
+  assert.deepEqual([p.amount, p.status, p.paidOn, p.account], [1500.5, 'waiting', '2027-01-02', 'ends in 1234'])
+  assert.equal((await c.get('/api/modules/ssw1-agriculture')).status, 404)
+  assert.equal((await staff.post(`/api/staff/purchases/${p.id}`, { status: 'paid' })).status, 200)
+  assert.equal((await c.get('/api/modules/ssw1-agriculture')).status, 200)
+  assert.deepEqual((await other.get('/api/purchases')).body, [])
+  assert.equal((await c.del(`/api/staff/purchases/${p.id}`)).status, 403)
+  const mine = (await c.get('/api/my-data')).body
+  assert.equal(mine.purchases.length, 1)
+  await staff.del(`/api/staff/purchases/${p.id}`)
+  assert.deepEqual((await c.get('/api/purchases')).body, [])
+})
+
+test('official exams belong to one student', async () => {
+  const c = await newStudent('exam@example.com'), other = await newStudent('exam2@example.com')
+  assert.equal((await c.post('/api/exams', { name: 'JFT-Basic', date: '2027-03-01', status: 'planned' })).status, 200)
+  assert.equal((await c.post('/api/exams', { name: 'JFT-Basic', date: '', status: 'planned' })).status, 400)
+  const [x] = (await c.get('/api/exams')).body
+  assert.equal((await other.post(`/api/exams/${x.id}`, { status: 'passed' })).status, 404)
+  assert.equal((await c.post(`/api/exams/${x.id}`, { status: 'passed', score: '210' })).status, 200)
+  await other.del(`/api/exams/${x.id}`)
+  assert.deepEqual((await c.get('/api/exams')).body[0].score, '210')
+  assert.equal((await staff.get(`/api/staff/students/${c.id}/records`)).body.exams.length, 1)
 })

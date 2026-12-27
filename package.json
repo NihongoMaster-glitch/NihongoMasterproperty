@@ -16,6 +16,7 @@
     "@fontsource/biz-udpgothic": "^6.0.0",
     "@fontsource/klee-one": "^6.0.0",
     "@fontsource/zen-maru-gothic": "^6.0.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.3"

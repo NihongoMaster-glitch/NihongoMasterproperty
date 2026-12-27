@@ -61,11 +61,41 @@ CREATE TABLE IF NOT EXISTS mocks (
   question_ids TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}', started_at INTEGER NOT NULL, ends_at INTEGER NOT NULL,
   submitted_at INTEGER, score INTEGER
 );
+CREATE TABLE IF NOT EXISTS profiles (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, data TEXT NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS purchases (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item TEXT NOT NULL, module_id TEXT,
+  amount INTEGER NOT NULL, currency TEXT NOT NULL, paid_on TEXT NOT NULL, method TEXT NOT NULL, account TEXT NOT NULL,
+  reference TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('paid','waiting','refunded')), created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS purchases_user ON purchases (user_id);
+CREATE TABLE IF NOT EXISTS exams (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL,
+  date TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('planned','waiting','passed','failed')), score TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS exams_user ON exams (user_id);
 `)
   const columns = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name))
   for (const [name, type] of [['privacy_version', 'TEXT'], ['privacy_at', 'INTEGER'], ['deletion_asked_at', 'INTEGER']]) {
     if (!columns.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`)
   }
+  return db
+}
+
+/** Students' own files. Kept apart so the daily copies stay small and a deleted file is really gone. */
+export function openFiles(path: string): Db {
+  const db = new DatabaseSync(path)
+  db.exec(`
+PRAGMA journal_mode = WAL;
+PRAGMA busy_timeout = 5000;
+PRAGMA secure_delete = ON;
+CREATE TABLE IF NOT EXISTS documents (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,
+  type TEXT NOT NULL, size INTEGER NOT NULL, body BLOB NOT NULL, at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS documents_user ON documents (user_id);
+`)
   return db
 }
 
