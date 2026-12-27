@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, message, type User } from '../api.ts'
 import { ErrorText, Field, Loading, Notice, Select } from '../components/ui.tsx'
@@ -7,7 +7,7 @@ import { useSession } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 
 export function AuthPage({ children }: { children: ReactNode }) {
-  useEffect(() => { window.scrollTo(0, 0) }, [])
+  useLayoutEffect(() => { window.scrollTo(0, 0) }, [])
   return (
     <div className="auth">
       <div className="auth__side">
