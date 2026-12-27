@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { api, message, type Entry, type ModuleInfo, type OfficialExam, type Profile, type Purchase, type StudentFile } from '../../api.ts'
+import { api, message, type Entry, type ModuleInfo, type OfficialExam, type Price, type Profile, type Purchase, type StudentFile } from '../../api.ts'
 import { PAY_STATUS, PurchaseTable } from '../../components/Purchases.tsx'
 import { ErrorText, Field, Loading, Select } from '../../components/ui.tsx'
 import { formatDay, money, today } from '../../format.ts'
@@ -8,7 +8,7 @@ import { ExamBadge } from '../Examination.tsx'
 import { FileList, LEVEL_NAMES } from '../Profile.tsx'
 
 const METHODS = ['Cash', 'Bank transfer', 'GCash', 'Maya', 'PayPay', 'Credit or debit card', 'Convenience store', 'Other']
-const CURRENCIES = ['PHP', 'JPY', 'USD', 'IDR', 'VND', 'NPR', 'MMK']
+export const CURRENCIES = ['PHP', 'JPY', 'USD', 'IDR', 'VND', 'NPR', 'MMK']
 const entry = (e: Entry) => [e.title, e.place, e.years].filter(Boolean).join(', ')
 
 /** Profile, files, exams and payments of one student, for staff. */
@@ -39,6 +39,7 @@ export function StudentRecords({ id, modules, onModule }: { id: number; modules:
 }
 
 function Payments({ id, rows, modules, reload }: { id: number; rows: Purchase[]; modules: ModuleInfo[]; reload: (opened: string | null) => void }) {
+  const { data: prices } = useLoad<Price[]>('/staff/prices')
   const empty = { item: '', moduleId: '', amount: '', currency: 'PHP', paidOn: today(), method: 'GCash', account: '', reference: '', status: 'paid' }
   const [f, setF] = useState(empty)
   const [state, setState] = useState<{ note?: string; error?: string }>({})
@@ -52,7 +53,8 @@ function Payments({ id, rows, modules, reload }: { id: number; rows: Purchase[];
   }
   const pick = (moduleId: string) => {
     const m = modules.find((x) => x.id === moduleId)
-    setF({ ...f, moduleId, item: m ? `SSW ${m.level} ${m.name}` : f.item })
+    const price = prices?.find((x) => x.moduleId === moduleId)
+    setF({ ...f, moduleId, item: m ? `SSW ${m.level} ${m.name}` : f.item, ...(price && { amount: String(price.amount), currency: price.currency }) })
   }
   return (
     <section className="nx-card nx-stack">

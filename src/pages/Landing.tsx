@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { CATEGORIES } from '../../server/content/categories.ts'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
+import { CATEGORIES, moduleId, type Category } from '../../server/content/categories.ts'
 import { LevelBadge, Tile } from '../components/ui.tsx'
 
 const SIGN = ['Do not enter', 'Emergency exit', 'Wash your hands']
@@ -44,9 +44,18 @@ function SignQuestion() {
   )
 }
 
+const found = (c: Category, words: string[]) => {
+  const all = `${c.en} ${c.book ?? ''} ${c.ja} ${c.kanji} ${c.also} ${c.levels.map((l) => `ssw${l} ssw ${l}`).join(' ')}`.toLowerCase()
+  return words.every((w) => all.includes(w))
+}
+
 export function Landing() {
+  const [search, setSearch] = useState('')
+  const { state } = useLocation()
+  useEffect(() => { if (state === 'jobs') document.getElementById('jobs')?.scrollIntoView() }, [state])
   const [level, setLevel] = useState<0 | 1 | 2>(0)
-  const jobs = CATEGORIES.filter((c) => !level || c.levels.includes(level))
+  const words = search.normalize('NFKC').toLowerCase().split(/\s+/).filter(Boolean)
+  const jobs = CATEGORIES.filter((c) => (!level || c.levels.includes(level)) && found(c, words))
   return (
     <div className="land">
       <header className="land__top land__band">
@@ -75,10 +84,17 @@ export function Landing() {
               ))}
             </div>
           </div>
+          <div className="nx-field land__search">
+            <label htmlFor="job-search">Search job categories</label>
+            <input id="job-search" type="search" className="nx-input" placeholder="Caregiver, hotel, 介護" autoComplete="off" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <p role="status" className={words.length ? 'nx-small nx-muted land__count' : 'nx-sr'}>{words.length > 0 && (jobs.length ? `${jobs.length} found` : 'No job category matches. Try another word, or choose All.')}</p>
           <ul className="land__jobs">
             {jobs.map((c) => (
-              <li key={c.slug}><Tile text={c.kanji} /><div><strong>{c.en}</strong><span className="nx-small nx-muted" lang="ja">{c.ja}</span></div>
-                <span className="land__levels">{c.levels.map((l) => <LevelBadge key={l} level={l} />)}</span></li>
+              <li key={c.slug}>
+                <Link className="land__job" to={`/books/${moduleId(level || c.levels[0], c.slug)}`}><Tile text={c.kanji} /><span><strong>{c.en}</strong><span className="nx-small nx-muted" lang="ja">{c.ja}</span></span></Link>
+                <span className="land__levels">{c.levels.map((l) => <Link key={l} to={`/books/${moduleId(l, c.slug)}`} aria-label={`Open the SSW ${l} book: ${c.en}`}><LevelBadge level={l} /></Link>)}</span>
+              </li>
             ))}
           </ul>
         </section>

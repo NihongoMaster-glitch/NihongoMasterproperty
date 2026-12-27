@@ -26,6 +26,9 @@ export interface StudentFile { id: number; name: string; kind: DocumentKind; siz
 export interface Purchase { id: number; item: string; moduleId: string | null; amount: number; currency: string; paidOn: string; method: string; account: string; reference: string; status: 'paid' | 'waiting' | 'refunded' }
 export interface OfficialExam { id: number; name: string; date: string; status: 'planned' | 'waiting' | 'passed' | 'failed'; score: string }
 
+export interface Price { moduleId: string; amount: number; currency: string; note: string }
+export interface Book { units: { title: string; summary: string; questions: number; words: number }[]; mock: { questions: number; minutes: number }; price: Price | null }
+
 export class ApiError extends Error {
   status: number
   constructor(status: number, message: string) { super(message); this.status = status }

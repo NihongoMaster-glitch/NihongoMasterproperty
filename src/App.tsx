@@ -1,10 +1,12 @@
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, matchPath, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { StaffLayout, StudentLayout } from './components/Layout.tsx'
 import { Account } from './pages/Account.tsx'
 import { Examination } from './pages/Examination.tsx'
 import { ProfilePage } from './pages/Profile.tsx'
 import { MustChange, Register, SignIn, Waiting } from './pages/Auth.tsx'
 import { Landing } from './pages/Landing.tsx'
+import { BookPage } from './pages/Book.tsx'
+import { StaffPrices } from './pages/staff/Prices.tsx'
 import { Dashboard } from './pages/Dashboard.tsx'
 import { LanguageIndex, ModulePage, SkillPage, SkillsIndex } from './pages/Learn.tsx'
 import { Lesson } from './pages/Lesson.tsx'
@@ -22,6 +24,8 @@ export default function App() {
   const { pathname } = useLocation()
   if (loading) return null
   if (pathname === '/privacy') return <Privacy />
+  const book = matchPath('/books/:id', pathname)
+  if (book) return <BookPage key={book.params.id} id={book.params.id!} />
   if (!user) return (
     <Routes>
       {/* After being signed out, students see why on the sign-in page. */}
@@ -43,6 +47,7 @@ export default function App() {
         <Route path="staff/assignments" element={<StaffAssignments />} />
         <Route path="staff/classes" element={<StaffClasses />} />
         <Route path="staff/writing" element={<StaffWriting />} />
+        <Route path="staff/prices" element={<StaffPrices />} />
         <Route path="staff/lessons" element={<StaffLessons />} />
         <Route path="lessons/:id" element={<Lesson />} />
         <Route path="account" element={<Account />} />

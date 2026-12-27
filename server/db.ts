@@ -70,6 +70,9 @@ CREATE TABLE IF NOT EXISTS purchases (
   reference TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('paid','waiting','refunded')), created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS purchases_user ON purchases (user_id);
+CREATE TABLE IF NOT EXISTS prices (
+  module_id TEXT PRIMARY KEY, amount INTEGER NOT NULL, currency TEXT NOT NULL, note TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS exams (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL,
   date TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('planned','waiting','passed','failed')), score TEXT NOT NULL

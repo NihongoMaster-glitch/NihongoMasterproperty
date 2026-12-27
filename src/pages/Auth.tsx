@@ -1,7 +1,8 @@
 import { useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, message, type User } from '../api.ts'
 import { ErrorText, Field, Loading, Notice, Select } from '../components/ui.tsx'
+import { parseModuleId } from '../../server/content/categories.ts'
 import { PRIVACY_VERSION } from '../../server/privacy.ts'
 import { useSession } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
@@ -55,7 +56,9 @@ export function SignIn() {
 export function Register() {
   const { setUser } = useSession()
   const { data: categories, error: loadError, reload } = useLoad<{ slug: string; en: string; ja: string; levels: number[] }[]>('/categories')
-  const [form, setForm] = useState({ name: '', email: '', password: '', level: '1', category: '' })
+  // Coming from a book page, its exam level and job category are already chosen.
+  const book = parseModuleId(useSearchParams()[0].get('book') ?? '')
+  const [form, setForm] = useState({ name: '', email: '', password: '', level: String(book?.level ?? 1), category: book?.category.slug ?? '' })
   const [agreed, setAgreed] = useState(false)
   const [privacy, setPrivacy] = useState(false)
   const [error, setError] = useState('')

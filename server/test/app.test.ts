@@ -427,3 +427,23 @@ test('official exams belong to one student', async () => {
   assert.deepEqual((await c.get('/api/exams')).body[0].score, '210')
   assert.equal((await staff.get(`/api/staff/students/${c.id}/records`)).body.exams.length, 1)
 })
+
+test('books: open to everyone, without lesson text, and only staff set prices', async () => {
+  const guest = client(), c = await newStudent('book@example.com')
+  const path = '/api/books/ssw1-nursing-care'
+  const book = (await guest.get(path)).body
+  assert.equal(book.units.length, 5)
+  assert.equal(book.price, null)
+  assert.deepEqual(Object.keys(book).sort(), ['mock', 'price', 'units'])
+  for (const u of book.units) assert.deepEqual(Object.keys(u).sort(), ['questions', 'summary', 'title', 'words'])
+  for (const m of MODULES) assert.equal((await guest.get(`/api/books/${m.id}`)).status, 200)
+  assert.equal((await guest.get('/api/books/ssw2-nursing-care')).status, 404)
+  const price = { amount: '1500', currency: 'PHP', note: 'One payment' }
+  assert.equal((await guest.post('/api/staff/prices/ssw1-nursing-care', price)).status, 401)
+  assert.equal((await c.post('/api/staff/prices/ssw1-nursing-care', price)).status, 403)
+  assert.equal((await staff.post('/api/staff/prices/ssw1-nursing-care', { ...price, amount: '-1' })).status, 400)
+  assert.equal((await staff.post('/api/staff/prices/ssw1-nursing-care', price)).status, 200)
+  assert.equal((await guest.get(path)).body.price.amount, 1500)
+  assert.equal((await staff.post('/api/staff/prices/ssw1-nursing-care', { ...price, amount: '' })).status, 200)
+  assert.equal((await guest.get(path)).body.price, null)
+})

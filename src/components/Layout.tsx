@@ -80,6 +80,7 @@ export function StaffLayout() {
           <NavLink to="/staff/classes">Class schedule</NavLink>
           <NavLink to="/staff/writing">Student writing</NavLink>
           <NavLink to="/staff/lessons">Lessons</NavLink>
+          <NavLink to="/staff/prices">Books and prices</NavLink>
         </nav>
         <main id="main" tabIndex={-1} className="nx-main" style={{ outline: 'none' }}><Outlet /></main>
       </div>

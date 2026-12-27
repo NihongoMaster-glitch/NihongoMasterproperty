@@ -1,4 +1,5 @@
 import { parseModuleId } from './content/categories.ts'
+import { moduleById } from './content/index.ts'
 import { transaction, type Db } from './db.ts'
 import { fail, text, type Ctx, type Route } from './http.ts'
 
@@ -22,6 +23,26 @@ function day(v: unknown, label: string) {
   const s = String(v ?? '')
   const t = /^(19|20)\d\d-\d\d-\d\d$/.test(s) ? Date.parse(`${s}T00:00:00Z`) : NaN
   return Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== s ? fail(400, `Choose ${label}.`) : s
+}
+
+/** Money is kept in hundredths, so 1500.50 is 150050. */
+function cents(v: unknown) {
+  if (typeof v !== 'string' || !/^\d{1,9}(\.\d{1,2})?$/.test(v) || !(Number(v) > 0)) fail(400, 'Enter the amount as a number, like 1500 or 1500.50.')
+  return Math.round(Number(v) * 100)
+}
+
+interface PriceRow { moduleId: string; amount: number; currency: string; note: string }
+const pricesOf = (db: Db) => (db.prepare('SELECT module_id moduleId, amount, currency, note FROM prices').all() as unknown as PriceRow[]).map((p) => ({ ...p, amount: p.amount / 100 }))
+
+/** What anyone may see before joining: titles and counts, never lesson text, questions or answers. */
+function bookView(db: Db, id: string) {
+  const m = parseModuleId(id) && moduleById.get(id)
+  if (!m) return fail(404, 'This book was not found.')
+  return {
+    units: m.units.map((u) => ({ title: u.title, summary: u.summary, questions: u.questions.length, words: u.cards.length })),
+    mock: { questions: m.mock.questions, minutes: m.mock.minutes },
+    price: pricesOf(db).find((p) => p.moduleId === id) ?? null,
+  }
 }
 
 interface Entry { title: string; place: string; years: string }
@@ -66,6 +87,16 @@ function sendFile(c: Ctx, files: Db, userId: number, id: string) {
 export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: number }): Route[] {
   const ok = { ok: true }
   return [
+    ['GET', /^\/api\/books\/([a-z0-9-]+)$/, 'public', (c) => bookView(c.db, c.params[0])],
+    ['GET', /^\/api\/staff\/prices$/, 'staff', (c) => pricesOf(c.db)],
+    ['POST', /^\/api\/staff\/prices\/([a-z0-9-]+)$/, 'staff', (c) => {
+      const id = c.params[0]
+      if (!parseModuleId(id)) fail(404, 'This book was not found.')
+      if (c.body.amount === '') { c.db.prepare('DELETE FROM prices WHERE module_id = ?').run(id); return ok }
+      c.db.prepare('INSERT INTO prices VALUES (?, ?, ?, ?) ON CONFLICT (module_id) DO UPDATE SET amount = excluded.amount, currency = excluded.currency, note = excluded.note')
+        .run(id, cents(c.body.amount), oneOf(c.body.currency, CURRENCIES, 'a currency'), optional(c.body.note, 'The note', 120))
+      return ok
+    }],
     ['GET', /^\/api\/profile$/, 'student', (c) => ({ ...profileOf(c.db, c.user.id), documents: documentsOf(files, c.user.id) })],
     ['POST', /^\/api\/profile$/, 'student', (c) => {
       const b = c.body
@@ -124,8 +155,7 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
     ['POST', /^\/api\/staff\/students\/(\d+)\/purchases$/, 'staff', (c) => {
       const { id } = student(c, c.params[0])
       const b = c.body
-      const amount = Number(b.amount)
-      if (typeof b.amount !== 'string' || !/^\d{1,9}(\.\d{1,2})?$/.test(b.amount) || !(amount > 0)) fail(400, 'Enter the amount as a number, like 1500 or 1500.50.')
+      const amount = cents(b.amount)
       const mod = b.moduleId ? String(b.moduleId) : null
       if (mod && !parseModuleId(mod)) fail(400, 'Choose a module from the list.')
       const account = optional(b.account, 'The payment account', 80)
@@ -133,7 +163,7 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
       if (/\d{7}/.test(account.replace(/[\s-]/g, ''))) fail(400, 'For safety, enter only the last 4 digits of the payment account.')
       if (/^\d{13,19}$/.test(reference.replace(/[\s-]/g, '')) && b.method === 'Credit or debit card') fail(400, 'Enter the receipt number, not the card number.')
       const status = oneOf(b.status, PURCHASE_STATUS, 'the payment status')
-      const row = [id, text(b.item, 'What was bought', 160), mod, Math.round(amount * 100), oneOf(b.currency, CURRENCIES, 'a currency'), day(b.paidOn, 'the date'), oneOf(b.method, METHODS, 'how it was paid'), account, reference, status, c.now]
+      const row = [id, text(b.item, 'What was bought', 160), mod, amount, oneOf(b.currency, CURRENCIES, 'a currency'), day(b.paidOn, 'the date'), oneOf(b.method, METHODS, 'how it was paid'), account, reference, status, c.now]
       transaction(c.db, () => {
         c.db.prepare('INSERT INTO purchases (user_id, item, module_id, amount, currency, paid_on, method, account, reference, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(...row)
         if (mod && status === 'paid') openModule(c.db, id, mod)
