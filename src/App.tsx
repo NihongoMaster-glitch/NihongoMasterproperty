@@ -2,6 +2,7 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { StaffLayout, StudentLayout } from './components/Layout.tsx'
 import { Account } from './pages/Account.tsx'
 import { MustChange, Register, SignIn, Waiting } from './pages/Auth.tsx'
+import { Landing } from './pages/Landing.tsx'
 import { Dashboard } from './pages/Dashboard.tsx'
 import { LanguageIndex, ModulePage, SkillPage, SkillsIndex } from './pages/Learn.tsx'
 import { Lesson } from './pages/Lesson.tsx'
@@ -15,16 +16,19 @@ import { useSession } from './session.tsx'
 const NotFound = () => <div className="nx-stack"><h1>Page not found</h1><p><Link to="/">Go to the first page</Link></p></div>
 
 export default function App() {
-  const { user, loading } = useSession()
+  const { user, loading, notice } = useSession()
   const { pathname } = useLocation()
   if (loading) return null
   if (pathname === '/privacy') return <Privacy />
   if (!user) return (
     <Routes>
+      {/* After being signed out, students see why on the sign-in page. */}
+      <Route path="/" element={notice ? <SignIn /> : <Landing />} />
       <Route path="/register" element={<Register />} />
       <Route path="*" element={<SignIn />} />
     </Routes>
   )
+  if (pathname === '/sign-in' || pathname === '/register') return <Navigate to="/" replace />
   if (user.mustChange) return <MustChange />
   if (user.mustAgree) return <AgreeAgain />
   if (user.status !== 'active') return <Waiting />
@@ -62,7 +66,6 @@ export default function App() {
         <Route path="lessons/:id" element={<Lesson />} />
         <Route path="mocks/:id" element={<Mock />} />
         <Route path="account" element={<Account />} />
-        <Route path="register" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>

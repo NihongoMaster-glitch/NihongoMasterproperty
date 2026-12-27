@@ -208,3 +208,52 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
 
 /* Staff: on a phone, the buttons for a waiting student go under the name. */
 @media (max-width: 760px) { .nx-list > li:has(> .nx-row) { grid-template-columns: auto minmax(0, 1fr); } .nx-list > li > .nx-row { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; gap: var(--space-4); } }
+
+/* Landing page. All colours come from tokens.css, except the workplace sign, which keeps its real colours. */
+.land { background: var(--surface); min-height: 100vh; }
+.land__band { padding-inline: max(var(--space-4), calc((100% - var(--page-width)) / 2)); }
+.land__top, .land__hero, .land__foot { background: var(--navy); color: var(--on-navy); }
+.land__top { display: flex; justify-content: space-between; align-items: center; padding-block: var(--space-3); }
+.land__top .nx-brand { display: inline-flex; align-items: center; gap: var(--space-2); font: 700 18px/1.2 var(--font-display); }
+.nx .land__top a, .nx .land__foot a { color: var(--on-navy); display: inline-flex; align-items: center; min-height: var(--tap-target); }
+.nx .land a.land__go { background: var(--gold); color: var(--on-bright); }
+.land .land__see { background: transparent; color: var(--on-navy); border-color: var(--on-navy-muted); }
+.land__top :focus-visible, .land__hero > :first-child :focus-visible, .land__foot :focus-visible { outline-color: var(--gold) !important; }
+.land__hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12); align-items: center; padding-block: var(--space-12) calc(var(--space-12) * 1.5); }
+.nx .land__hero h1 { color: var(--on-navy); font-size: clamp(32px, 4.4vw, 52px); line-height: 1.12; }
+.land__hero > .nx-stack { gap: var(--space-6); }
+.land__hero > .nx-stack p { color: var(--on-navy-muted); font-size: 18px; max-width: 42ch; }
+.sign { display: grid; }
+.sign__plate { justify-self: center; width: min(100%, 440px); background: #fff; color: #c4161c; border-radius: 10px; overflow: hidden; text-align: center; box-shadow: 0 0 0 3px #d5dae0, 0 14px 0 -4px #0003; position: relative; z-index: 1; }
+.sign__plate b { display: block; font: 700 clamp(56px, 7.4vw, 92px)/1.35 var(--font-text); white-space: nowrap; padding-bottom: 8px; }
+.sign__band { display: block; height: 26px; background: repeating-linear-gradient(-45deg, #c4161c 0 18px, #fff 18px 36px); border-bottom: 4px solid #c4161c; }
+.sign__ask { background: var(--surface); color: var(--ink); border-radius: var(--radius-lg); padding: calc(var(--space-12) + var(--space-2)) var(--space-5) var(--space-4); margin-top: calc(var(--space-8) * -1); display: grid; gap: var(--space-3); }
+.sign__ask p { min-height: 42px; }
+.land__section { padding-block: calc(var(--space-12) * 1.25); scroll-margin-top: 0; }
+.nx .land__section h2 { font-size: 28px; line-height: 1.25; }
+.land__jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); column-gap: var(--space-8); }
+.land__jobs > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding-block: var(--space-3); border-top: 1px solid var(--line); }
+.land__jobs strong, .land__jobs strong + span { display: block; }
+.land__levels { display: grid; gap: 4px; }
+.land__study { background: var(--surface-2); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12); }
+.land__skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-2) !important; }
+.land__skills > li { display: flex; align-items: center; gap: var(--space-3); font-weight: 700; }
+.land__steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-6); counter-reset: step; margin-top: var(--space-6) !important; }
+.land__steps > li { counter-increment: step; display: grid; gap: var(--space-2); align-content: start; }
+.land__steps > li::before { content: counter(step); font: 700 40px/1 var(--font-display); color: var(--skills); }
+.land__faq { border-top: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-8); }
+.land__faq dl { display: grid; gap: var(--space-5); }
+.land__faq dt { font-weight: 700; color: var(--heading); }
+.land__faq dd { max-width: 65ch; }
+.land__foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-6); padding-block: var(--space-8); }
+.land__foot img { width: 240px; height: auto; background: #fff; padding: 10px 14px; border-radius: var(--radius-sm); }
+.land__foot .nx-row { gap: var(--space-5); }
+@media (max-width: 760px) {
+  .land__hero, .land__study, .land__faq { grid-template-columns: minmax(0, 1fr); gap: var(--space-8); }
+  .land__hero { padding-block: var(--space-6) var(--space-12); }
+  .land__section { padding-block: var(--space-12); }
+  .land__steps { grid-template-columns: minmax(0, 1fr); }
+  .land__steps > li { grid-template-columns: 40px minmax(0, 1fr); column-gap: var(--space-3); }
+  .land__steps > li::before { grid-row: span 2; }
+  .land__skills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

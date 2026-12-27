@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { api, message, type User } from '../api.ts'
 import { ErrorText, Field, Loading, Notice, Select } from '../components/ui.tsx'
@@ -7,6 +7,7 @@ import { useSession } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 
 export function AuthPage({ children }: { children: ReactNode }) {
+  useEffect(() => { window.scrollTo(0, 0) }, [])
   return (
     <div className="auth">
       <div className="auth__side">
@@ -16,7 +17,7 @@ export function AuthPage({ children }: { children: ReactNode }) {
         </div>
         <p className="nx-small">Lessons are studied in this site only. Printing is turned off. <Link to="/privacy" style={{ color: 'inherit' }}>Privacy notice</Link></p>
       </div>
-      <main className="auth__form"><img className="auth__logo" src="/logo.webp" alt="Nexora Academy, Interactive Digital e-learning" width="960" height="286" />{children}</main>
+      <main className="auth__form"><Link className="auth__home" to="/"><img className="auth__logo" src="/logo.webp" alt="Nexora Academy first page" width="960" height="286" /></Link>{children}</main>
     </div>
   )
 }
@@ -96,7 +97,7 @@ export function Register() {
           <span>I have read the <a href="/privacy" target="_blank">privacy notice</a> and agree to it. If I am under 18, my parent or guardian agrees too.</span></label>
         <ErrorText>{error}</ErrorText>
         <button className="nx-btn nx-btn--block" disabled={busy}>Create account</button>
-        <p>Already have an account? <Link to="/">Sign in</Link></p>
+        <p>Already have an account? <Link to="/sign-in">Sign in</Link></p>
       </form>
     </AuthPage>
   )
