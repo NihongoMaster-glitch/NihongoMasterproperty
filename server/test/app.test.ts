@@ -447,3 +447,17 @@ test('books: open to everyone, without lesson text, and only staff set prices', 
   assert.equal((await staff.post('/api/staff/prices/ssw1-nursing-care', { ...price, amount: '' })).status, 200)
   assert.equal((await guest.get(path)).body.price, null)
 })
+
+test('prices: SSW 2 books start at PHP 899, and a price that staff change or remove stays that way', () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'nexora-prices-')), 'site.db')
+  const rows = (d: Db) => d.prepare('SELECT module_id id, amount, currency FROM prices ORDER BY id').all() as { id: string; amount: number; currency: string }[]
+  const first = openDb(path)
+  assert.deepEqual(rows(first).map((r) => r.id), MODULES.filter((m) => m.level === 2).map((m) => m.id).sort())
+  assert.ok(rows(first).every((r) => r.amount === 89900 && r.currency === 'PHP'))
+  first.exec("DELETE FROM prices WHERE module_id = 'ssw2-aviation'; UPDATE prices SET amount = 100000 WHERE module_id = 'ssw2-construction'")
+  const before = rows(first)
+  first.close()
+  const again = openDb(path)
+  assert.deepEqual(rows(again), before)
+  again.close()
+})

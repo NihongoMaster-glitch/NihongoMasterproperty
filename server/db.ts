@@ -1,11 +1,16 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { CATEGORIES, moduleId } from './content/categories.ts'
 
 export type Db = DatabaseSync
 
+/** The school's first prices, in hundredths. Used once, for a new site. After that staff change them under Books and prices. */
+const FIRST_PRICES = [{ level: 2, amount: 89900, currency: 'PHP' }] as const
+
 export function openDb(path: string): Db {
   const db = new DatabaseSync(path)
+  const newPrices = !db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'prices'").get()
   db.exec(`
 PRAGMA journal_mode = WAL;
 PRAGMA foreign_keys = ON;
@@ -79,6 +84,10 @@ CREATE TABLE IF NOT EXISTS exams (
 );
 CREATE INDEX IF NOT EXISTS exams_user ON exams (user_id);
 `)
+  if (newPrices) {
+    const add = db.prepare("INSERT INTO prices VALUES (?, ?, ?, '')")
+    for (const p of FIRST_PRICES) for (const c of CATEGORIES) if (c.levels.includes(p.level)) add.run(moduleId(p.level, c.slug), p.amount, p.currency)
+  }
   const columns = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name))
   for (const [name, type] of [['privacy_version', 'TEXT'], ['privacy_at', 'INTEGER'], ['deletion_asked_at', 'INTEGER']]) {
     if (!columns.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`)
