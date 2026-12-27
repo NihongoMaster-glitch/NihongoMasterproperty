@@ -1,0 +1,341 @@
+import assert from 'node:assert/strict'
+import { createServer, type Server } from 'node:http'
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import type { AddressInfo } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { createApp } from '../app.ts'
+import { hashPassword } from '../auth.ts'
+import { CATEGORIES, moduleId } from '../content/categories.ts'
+import { lessonById, LESSONS, MODULES, mockPool, questionById } from '../content/index.ts'
+import { backupDaily, openDb, type Db } from '../db.ts'
+import { PRIVACY_VERSION } from '../privacy.ts'
+import { changes, niceMax, weekly } from '../../src/report.ts'
+import { weakTopics } from '../study.ts'
+
+const DAY = 86_400_000
+let db: Db, server: Server, base: string
+let now = Date.UTC(2027, 0, 4, 9)
+
+function client() {
+  let cookie = ''
+  // oxlint-disable-next-line no-explicit-any
+  const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const res = await fetch(base + path, { method, headers: { ...(body !== undefined && { 'content-type': 'application/json' }), cookie, ...headers }, body: body === undefined ? undefined : JSON.stringify(body) })
+    const set = res.headers.getSetCookie()[0]
+    if (set) cookie = set.split(';')[0]
+    return { status: res.status, set, body: (await res.json()) as any }
+  }
+  return { get: (p: string) => call('GET', p), post: (p: string, b: unknown = {}, h?: Record<string, string>) => call('POST', p, b, h), del: (p: string) => call('DELETE', p) }
+}
+type Client = ReturnType<typeof client>
+const form = (email: string, extra = {}) => ({ name: 'Test Student', email, password: 'correct horse battery', level: 1, category: 'agriculture', agreed: true, privacy: PRIVACY_VERSION, ...extra })
+const staff = client()
+
+async function newStudent(email: string, modules = ['ssw1-agriculture']) {
+  const c = client()
+  const { body } = await c.post('/api/register', form(email))
+  assert.equal((await staff.post(`/api/staff/students/${body.user.id}`, { status: 'active', modules })).status, 200)
+  return Object.assign(c, { id: body.user.id as number })
+}
+async function finishLesson(c: Client, id: string, right = true) {
+  for (const q of lessonById.get(id)!.questions) {
+    const r = await c.post('/api/answers', { questionId: q.id, choice: right ? q.answer : (q.answer + 1) % q.options.length })
+    assert.equal(r.body.correct, right)
+  }
+  return c.post(`/api/lessons/${id}/done`)
+}
+
+before(async () => {
+  db = openDb(':memory:')
+  db.prepare("INSERT INTO users (name, email, password, role, status, created_at) VALUES ('Staff', 'staff@example.com', ?, 'staff', 'active', 0)").run(await hashPassword('staff password 123'))
+  const dist = mkdtempSync(join(tmpdir(), 'nexora-'))
+  writeFileSync(join(dist, 'index.html'), 'app page')
+  const app = createApp({ db, staticDir: dist, clock: () => now })
+  server = createServer((q, s) => void app(q, s)).listen(0, '127.0.0.1')
+  await new Promise((r) => server.once('listening', r))
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  assert.equal((await staff.post('/api/login', { email: 'staff@example.com', password: 'staff password 123' })).status, 200)
+})
+after(() => { server.close(); db.close() })
+
+test('content: every question has one valid answer and enough options', () => {
+  for (const q of questionById.values()) {
+    assert.ok(q.options[q.answer], q.id)
+    assert.ok(q.options.length >= 3, q.id)
+    assert.equal(new Set(q.options.map((o) => o.jp)).size, q.options.length, q.id)
+  }
+  for (const m of MODULES) assert.ok(mockPool(m).length >= m.mock.questions, m.id)
+  const expected = CATEGORIES.flatMap((c) => c.levels.map((l) => moduleId(l, c.slug)))
+  assert.deepEqual(MODULES.map((m) => m.id).sort(), expected.sort(), 'every job category has a module')
+  for (const m of MODULES) assert.equal(m.units.length, 5, m.id)
+})
+
+test('content: SSW 1 Japanese has a reading for every kanji', () => {
+  const bare = (s: string) => /[一-龥々]/.test(s.replace(/\{[^|}]+\|[ぁ-んー]+\}/g, ''))
+  for (const m of MODULES.filter((x) => x.level === 1)) for (const q of mockPool(m)) {
+    for (const s of [q.jp, ...q.options.map((o) => o.jp)]) assert.ok(!bare(s), `${q.id}: ${s}`)
+  }
+})
+
+test('page addresses open the app, and files outside the site stay closed', async () => {
+  const page = async (path: string) => { const r = await fetch(base + path); return [r.status, await r.text()] }
+  assert.deepEqual(await page('/lessons/ssw1-agriculture.1'), [200, 'app page'])
+  assert.equal((await page('/assets/missing.js'))[0], 404)
+  assert.equal((await page('/missing.webp'))[0], 404)
+  for (const p of ['/..%2f..%2f..%2fetc%2fpasswd', '/%2e%2e/%2e%2e/etc/passwd', '/%00', '/%']) assert.ok(!String((await page(p))[1]).includes('root:'), p)
+})
+
+test('sign-up checks the form and waits for approval', async () => {
+  const c = client()
+  assert.equal((await c.post('/api/register', form('a@example.com', { password: 'short' }))).status, 400)
+  assert.equal((await c.post('/api/register', form('a@example.com', { agreed: false }))).status, 400)
+  assert.equal((await c.post('/api/register', form('a@example.com', { privacy: 'old' }))).status, 400)
+  assert.equal((await c.post('/api/register', form('a@example.com', { level: 2, category: 'nursing-care' }))).status, 400)
+  const r = await c.post('/api/register', form('a@example.com', { role: 'staff', status: 'active' }))
+  assert.equal(r.body.user.status, 'pending')
+  assert.equal(r.body.user.role, 'student')
+  assert.match(r.set!, /HttpOnly; SameSite=Lax/)
+  assert.equal((await client().post('/api/register', form('A@example.com'))).status, 409)
+  for (const p of ['/api/dashboard', '/api/lessons/kanji.safety', '/api/review', '/api/modules/ssw1-agriculture']) assert.equal((await c.get(p)).status, 403, p)
+})
+
+test('signed-out visitors and students are kept out of what is not theirs', async () => {
+  for (const p of ['/api/dashboard', '/api/lessons/kanji.safety', '/api/staff/students']) assert.equal((await client().get(p)).status, 401, p)
+  const c = await newStudent('b@example.com')
+  assert.equal((await c.get('/api/staff/students')).status, 403)
+  assert.equal((await c.post(`/api/staff/students/${c.id}`, { status: 'active', modules: ['ssw2-manufacturing'] })).status, 403)
+  assert.equal((await c.get('/api/lessons/ssw1-agriculture.1')).status, 200)
+  assert.equal((await c.get('/api/lessons/ssw2-manufacturing.1')).status, 404)
+  assert.equal((await c.post('/api/answers', { questionId: 'ssw2-manufacturing.3.q0', choice: 0 })).status, 404)
+})
+
+test('requests from another site are refused', async () => {
+  const c = await newStudent('csrf@example.com')
+  assert.equal((await c.post('/api/logout', {}, { origin: 'https://evil.example' })).status, 403)
+  assert.equal((await c.post('/api/logout', {}, { origin: 'null' })).status, 403)
+  assert.equal((await c.post('/api/logout', {}, { 'content-type': 'text/plain' })).status, 415)
+})
+
+test('lessons never carry answers or explanations', async () => {
+  const lesson = (await staff.get('/api/lessons/ssw1-agriculture.4')).body
+  for (const q of lesson.questions) assert.deepEqual(Object.keys(q).sort(), ['en', 'id', 'jp', 'options', 'topic'])
+})
+
+test('one session per student, and a 30 minute limit', async () => {
+  const first = await newStudent('c@example.com')
+  const second = client()
+  assert.equal((await second.post('/api/login', { email: 'C@example.com', password: 'correct horse battery' })).status, 200)
+  assert.equal((await first.get('/api/dashboard')).status, 401)
+  assert.equal((await second.get('/api/dashboard')).status, 200)
+  now += 31 * 60_000
+  assert.equal((await second.get('/api/dashboard')).status, 401)
+  await staff.post('/api/login', { email: 'staff@example.com', password: 'staff password 123' })
+})
+
+test('repeated wrong passwords are blocked, and a closed account cannot sign in', async () => {
+  const c = await newStudent('d@example.com')
+  for (let i = 0; i < 8; i++) assert.equal((await client().post('/api/login', { email: 'd@example.com', password: 'wrong' })).status, 401)
+  assert.equal((await client().post('/api/login', { email: 'd@example.com', password: 'correct horse battery' })).status, 429)
+  const temp = (await staff.post(`/api/staff/students/${c.id}/reset`)).body.password
+  assert.equal((await c.get('/api/dashboard')).status, 401)
+  const again = client()
+  assert.equal((await again.post('/api/login', { email: 'd@example.com', password: temp })).body.user.mustChange, true)
+  assert.equal((await again.get('/api/lessons/kanji.safety')).status, 403)
+  assert.equal((await again.post('/api/password', { current: temp, next: 'my own new password' })).status, 200)
+  assert.equal((await again.get('/api/lessons/kanji.safety')).status, 200)
+  await staff.post(`/api/staff/students/${c.id}`, { status: 'suspended', modules: [] })
+  assert.equal((await again.get('/api/dashboard')).status, 401)
+  assert.equal((await client().post('/api/login', { email: 'd@example.com', password: 'my own new password' })).status, 403)
+})
+
+test('finishing a lesson saves progress and starts daily review', async () => {
+  const c = await newStudent('e@example.com')
+  assert.equal((await c.post('/api/lessons/kanji.safety/done')).status, 400)
+  const done = await finishLesson(c, 'kanji.safety')
+  assert.equal(done.body.cardsAdded, 8)
+  assert.equal((await c.post('/api/lessons/kanji.safety/done')).body.cardsAdded, 0)
+  const first = (await c.get('/api/review')).body
+  assert.equal(first.due, 8)
+  assert.equal(first.card.meaning, undefined)
+  await c.post('/api/review/grade', { id: first.card.id, knew: true })
+  assert.equal((await c.post('/api/review/grade', { id: first.card.id, knew: true })).status, 409)
+  assert.equal((await c.get('/api/review')).body.due, 7)
+  assert.equal((await c.get('/api/activity')).body[0].title, 'Safety')
+
+  const back = client()
+  await back.post('/api/login', { email: 'e@example.com', password: 'correct horse battery' })
+  assert.equal((await back.get('/api/dashboard')).body.language.find((s: { id: string }) => s.id === 'kanji').done, 1)
+})
+
+test('assignments and classes reach the right students', async () => {
+  const farm = await newStudent('f@example.com')
+  const kitchen = await newStudent('g@example.com', ['ssw1-food-service'])
+  await staff.post('/api/staff/assignments', { title: 'Unit 1', lessonId: 'ssw1-agriculture.1', dueAt: now + DAY })
+  await staff.post('/api/staff/events', { title: 'Speaking', track: 'language', startsAt: now + DAY, link: 'https://example.com/room' })
+  assert.equal((await staff.post('/api/staff/events', { title: 'Bad', startsAt: now, link: 'javascript:alert(1)' })).status, 400)
+  assert.equal((await farm.get('/api/assignments')).body.length, 1)
+  assert.equal((await kitchen.get('/api/assignments')).body.length, 0)
+  assert.equal((await kitchen.get(`/api/schedule?from=${now}&to=${now + 7 * DAY}`)).body.events.length, 1)
+  await finishLesson(farm, 'ssw1-agriculture.1')
+  assert.ok((await farm.get('/api/assignments')).body[0].doneAt)
+})
+
+test('writing goes to the teacher and feedback comes back to that student only', async () => {
+  const c = await newStudent('h@example.com')
+  assert.equal((await c.post('/api/lessons/writing.work-report/done')).status, 400)
+  await c.post('/api/lessons/writing.work-report/submission', { body: '今日は掃除しました。' })
+  const [s] = (await staff.get('/api/staff/submissions')).body
+  await staff.post(`/api/staff/submissions/${s.id}`, { feedback: 'Good.' })
+  assert.equal((await c.get('/api/lessons/writing.work-report')).body.submission.feedback, 'Good.')
+  assert.equal((await (await newStudent('i@example.com')).get('/api/lessons/writing.work-report')).body.submission, null)
+})
+
+test('a class on one connection can sign in, and password guessing from it is stopped', async () => {
+  const c = await newStudent('wifi@example.com')
+  for (let i = 0; i < 70; i++) assert.equal((await c.post('/api/login', { email: 'wifi@example.com', password: 'correct horse battery' })).status, 200)
+  const guess = []
+  for (let i = 0; i < 61; i++) guess.push((await client().post('/api/login', { email: `guess${i}@example.com`, password: 'x' })).status)
+  assert.equal(guess.at(-1), 429)
+  now += 16 * 60_000
+})
+
+test('daily backup: one a day, two weeks kept, and it opens', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nexora-backup-'))
+  for (let d = 1; d <= 16; d++) assert.ok(backupDaily(db, dir, new Date(Date.UTC(2027, 0, d))))
+  assert.equal(backupDaily(db, dir, new Date(Date.UTC(2027, 0, 16, 9))), null)
+  const files = readdirSync(dir).sort()
+  assert.equal(files.length, 14)
+  assert.equal(files[0], 'nexora-2027-01-03.db')
+  const copy = openDb(join(dir, files[13]))
+  assert.equal(copy.prepare('SELECT COUNT(*) n FROM users').get()!.n, db.prepare('SELECT COUNT(*) n FROM users').get()!.n)
+  copy.close()
+})
+
+test('a changed privacy notice must be accepted before studying', async () => {
+  const c = await newStudent('notice@example.com')
+  db.prepare("UPDATE users SET privacy_version = 'old' WHERE id = ?").run(c.id)
+  assert.equal((await c.get('/api/me')).body.user.mustAgree, true)
+  assert.equal((await c.get('/api/lessons/kanji.safety')).status, 403)
+  assert.equal((await c.get('/api/my-data')).status, 200)
+  assert.equal((await c.post('/api/privacy', { version: 'old' })).status, 400)
+  assert.equal((await c.post('/api/privacy', { version: PRIVACY_VERSION })).body.user.mustAgree, false)
+  assert.equal((await c.get('/api/lessons/kanji.safety')).status, 200)
+})
+
+test('students get their own data, and deleting an account removes all of it', async () => {
+  const c = await newStudent('gone@example.com')
+  await finishLesson(c, 'kanji.safety')
+  await c.post('/api/lessons/writing.work-report/submission', { body: '私の文' })
+  const data = JSON.stringify((await c.get('/api/my-data')).body)
+  assert.match(data, /gone@example\.com/)
+  assert.match(data, /私の文/)
+  assert.doesNotMatch(data, /b@example\.com|question|password/)
+
+  assert.ok((await c.post('/api/deletion-request', { on: true })).body.user.deletionAskedAt)
+  assert.ok((await staff.get('/api/staff/students')).body.find((s: { id: number }) => s.id === c.id).deletionAskedAt)
+  assert.equal((await c.del(`/api/staff/students/${c.id}`)).status, 403)
+  assert.equal((await staff.del(`/api/staff/students/${c.id}`)).status, 400)
+  await staff.post(`/api/staff/students/${c.id}`, { status: 'suspended', modules: [] })
+  assert.equal((await staff.del(`/api/staff/students/${c.id}`)).status, 200)
+
+  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%user_id%'").all() as { name: string }[]).map((t) => t.name)
+  assert.ok(tables.length >= 9)
+  for (const t of tables) assert.equal(db.prepare(`SELECT COUNT(*) n FROM ${t} WHERE user_id = ?`).get(c.id)!.n, 0, t)
+  assert.equal((await client().post('/api/login', { email: 'gone@example.com', password: 'correct horse battery' })).status, 401)
+  assert.ok((await newStudent('next@example.com')).id > c.id, 'student numbers are never used twice')
+})
+
+test('weak topics enter under 70% and leave at 80%', () => {
+  const a = (correct: number, n: number) => Array.from({ length: n }, () => ({ topic: 'T', track: 'skills', correct }))
+  assert.equal(weakTopics(a(0, 4)).length, 0)
+  assert.equal(weakTopics([...a(1, 6), ...a(0, 4)])[0].percent, 60)
+  assert.equal(weakTopics([...a(0, 4), ...a(1, 11)]).length, 1)
+  assert.equal(weakTopics([...a(0, 4), ...a(1, 16)]).length, 0)
+})
+
+test('mock exam: locked first, hides answers, scores, and stops on time', async () => {
+  const c = await newStudent('j@example.com')
+  const m = MODULES[0]
+  assert.equal((await c.post(`/api/modules/${m.id}/mock`)).status, 400)
+  for (const u of m.units) assert.equal((await finishLesson(c, u.id)).status, 200)
+  const take = async (right: boolean) => {
+    const { id } = (await c.post(`/api/modules/${m.id}/mock`)).body
+    assert.equal((await c.post(`/api/modules/${m.id}/mock`)).body.id, id)
+    const exam = (await c.get(`/api/mocks/${id}`)).body
+    assert.equal(exam.questions.length, 20)
+    for (const q of exam.questions) {
+      assert.equal(q.answer, undefined)
+      assert.equal(q.en, undefined)
+      const answer = questionById.get(q.id)!.answer
+      await c.post(`/api/mocks/${id}/answer`, { questionId: q.id, choice: right ? answer : (answer + 1) % 4 })
+    }
+    assert.equal((await c.post('/api/answers', { questionId: exam.questions[0].id, choice: 0 })).status, 409)
+    return id as number
+  }
+  for (let i = 0; i < 2; i++) assert.equal((await c.post(`/api/mocks/${await take(true)}/submit`)).body.score, 100)
+  assert.equal((await c.get(`/api/modules/${m.id}`)).body.readyToBook, true)
+  const late = await take(false)
+  now += 29 * 60_000
+  await c.get('/api/me')
+  now += 2 * 60_000
+  assert.equal((await c.post(`/api/mocks/${late}/answer`, { questionId: 'x', choice: 0 })).status, 409)
+  assert.equal((await c.get(`/api/mocks/${late}`)).body.score, 0)
+  assert.equal((await c.get(`/api/modules/${m.id}`)).body.readyToBook, false)
+  const q = m.units[3].questions[0]
+  for (let i = 0; i < 20; i++) await c.post('/api/answers', { questionId: q.id, choice: (q.answer + 1) % 4 })
+  // The mock exam draws at random, so another topic can be weak too. This one is at 0% and comes first.
+  const [worst] = (await c.get('/api/weak')).body
+  assert.deepEqual([worst.topic, worst.percent], [q.topic, 0])
+  assert.ok((await c.get(`/api/weak/practice?topic=${encodeURIComponent(q.topic)}`)).body.questions.length > 0)
+  await staff.post('/api/login', { email: 'staff@example.com', password: 'staff password 123' })
+  assert.equal((await (await newStudent('k@example.com')).get(`/api/mocks/${late}`)).status, 404)
+})
+
+test('opening too many lessons in an hour is stopped', async () => {
+  now += 2 * 3_600_000
+  await staff.post('/api/login', { email: 'staff@example.com', password: 'staff password 123' })
+  const c = await newStudent('l@example.com', MODULES.map((m) => m.id))
+  const ids = LESSONS.map((l) => l.id)
+  let blocked = 0
+  for (const id of ids) if ((await c.get(`/api/lessons/${id}`)).status === 429) blocked++
+  assert.equal(blocked, ids.length - 60)
+  assert.equal((await c.get(`/api/lessons/${ids[0]}`)).status, 200)
+})
+
+test('progress report: own results only, and staff can open it', async () => {
+  const c = await newStudent('report@example.com'), other = await newStudent('report2@example.com')
+  await finishLesson(c, 'ssw1-agriculture.1')
+  const mine = (await c.get('/api/report')).body
+  assert.equal(mine.answers.reduce((n: number, a: { answers: number }) => n + a.answers, 0), lessonById.get('ssw1-agriculture.1')!.questions.length)
+  assert.deepEqual(mine.milestones.map((m: { title: string }) => m.title), ['Know your exam'])
+  assert.deepEqual((await other.get('/api/report')).body, { answers: [], milestones: [] })
+  assert.equal((await other.get(`/api/staff/students/${c.id}/report`)).status, 403)
+  assert.equal((await staff.get(`/api/staff/students/${c.id}/report`)).body.name, 'Test Student')
+})
+
+test('progress report: weeks and changes', () => {
+  const at = new Date(2027, 2, 10, 12).getTime()
+  const row = (days: number, topic: string, answers: number, correct: number) => ({ at: at - days * DAY, topic, track: 'skills' as const, answers, correct })
+  const rows = [row(0, 'A', 10, 9), row(35, 'A', 10, 5), row(1, 'B', 4, 4), row(35, 'B', 10, 5), row(60, 'A', 50, 0)]
+  assert.deepEqual(weekly(rows, at).map((w) => w.total), [0, 0, 20, 0, 0, 0, 0, 14])
+  assert.deepEqual(changes(rows, at), [{ topic: 'A', before: 50, now: 90, answers: 20 }], 'few answers and old answers are left out')
+  assert.deepEqual([3, 11, 45, 230].map(niceMax), [10, 20, 60, 400])
+})
+
+test('lesson index: first try, latest try and only the student\'s own modules', async () => {
+  const c = await newStudent('index@example.com')
+  await finishLesson(c, 'ssw1-agriculture.1', false)
+  now += DAY
+  await c.post('/api/login', { email: 'index@example.com', password: 'correct horse battery' })
+  await finishLesson(c, 'ssw1-agriculture.1')
+  const rows = (await c.get('/api/index/skills')).body
+  assert.equal(rows.length, 5)
+  const { answers, ...row } = rows.find((r: { id: string }) => r.id === 'ssw1-agriculture.1')
+  assert.equal(answers, 2 * lessonById.get('ssw1-agriculture.1')!.questions.length)
+  assert.deepEqual(row, { id: 'ssw1-agriculture.1', title: 'Know your exam', done: true, first: 0, now: 100, trend: [0, 100], group: 'SSW 1 Agriculture', groupId: 'ssw1-agriculture' })
+  const language = (await c.get('/api/index/language')).body
+  assert.equal(language.length, 56)
+  assert.ok(language.every((r: { answers: number; now: null }) => r.answers === 0 && r.now === null))
+})
