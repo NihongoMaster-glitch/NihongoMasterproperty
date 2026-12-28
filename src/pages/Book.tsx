@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { moduleId, parseModuleId, type Category } from '../../server/content/categories.ts'
 import type { Book } from '../api.ts'
+import { HowToPay, PAY_WITH } from '../components/HowToPay.tsx'
 import { Loading } from '../components/ui.tsx'
 import { money, plural } from '../format.ts'
 import { useSession } from '../session.tsx'
@@ -67,6 +68,7 @@ function Details({ id, level, category, signedIn }: { id: string; level: 1 | 2; 
                 <div><dt>Practice questions</dt><dd>{total}</dd></div>
                 <div><dt>Review words</dt><dd>{words}</dd></div>
                 <div><dt>Mock exam</dt><dd>{data.mock.questions} questions, {data.mock.minutes} minutes</dd></div>
+                <div><dt>How to pay</dt><dd>{PAY_WITH}</dd></div>
                 <div><dt>How you study</dt><dd>Online, on a phone, tablet or computer. Printing is turned off.</dd></div>
               </dl>
               {!signedIn && <div className="nx-row"><Link className="nx-btn land__go" to={`/register?book=${id}`}>Create an account</Link><Link className="nx-btn nx-btn--outline" to="/sign-in">Sign in</Link></div>}
@@ -86,6 +88,7 @@ function Details({ id, level, category, signedIn }: { id: string; level: 1 | 2; 
             <dl className="book-activities">{ACTIVITIES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
             <p className="nx-small nx-muted">This is a review book by Nexora Academy. It is not the official exam, and the mock exam uses the school’s own format. Lessons open after staff approve your account.</p>
           </section>
+          <section className="book-section"><h2>How to pay</h2><HowToPay price={data.price} joined={signedIn} /></section>
         </>
       )}
     </>

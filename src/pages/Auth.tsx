@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, message, type User } from '../api.ts'
+import { api, message, type Book, type User } from '../api.ts'
+import { HowToPay } from '../components/HowToPay.tsx'
 import { ErrorText, Field, Loading, Notice, Select } from '../components/ui.tsx'
 import { parseModuleId } from '../../server/content/categories.ts'
 import { PRIVACY_VERSION } from '../../server/privacy.ts'
@@ -106,6 +107,11 @@ export function Register() {
   )
 }
 
+function PayForBook({ id }: { id: string }) {
+  const { data, error, reload } = useLoad<Book>(`/books/${id}`)
+  return <section className="nx-stack"><h2>How to pay</h2>{data ? <HowToPay price={data.price} joined /> : <Loading error={error} retry={reload} />}</section>
+}
+
 export function Waiting() {
   const { user, signOut, refresh } = useSession()
   const [checked, setChecked] = useState('')
@@ -119,6 +125,7 @@ export function Waiting() {
         <h1>Waiting for approval</h1>
         <p>Thank you, {user!.name}. Nexora Academy staff will check your account. Lessons open as soon as it is approved.</p>
         {user!.requested && <p className="nx-muted">You asked for: SSW {user!.requested.level} {user!.requested.name}</p>}
+        {user!.requested && <PayForBook id={user!.requested.id} />}
         <div className="nx-row">
           <button className="nx-btn" onClick={() => void check()}>Check again</button>
           <button className="nx-btn nx-btn--outline" onClick={() => void signOut()}>Sign out</button>

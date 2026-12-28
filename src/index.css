@@ -346,6 +346,9 @@ textarea.nx-input { min-height: 180px; resize: vertical; line-height: 1.8; -webk
 .book-units { counter-reset: unit; }
 .book-units > li { counter-increment: unit; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: var(--space-3); align-items: baseline; padding-block: var(--space-4); border-top: 1px solid var(--line); }
 .book-units > li::before { content: counter(unit); font: 700 24px/1 var(--font-display); color: var(--skills); }
+ol.pay-steps { display: grid; gap: var(--space-3); counter-reset: pay; }
+.pay-steps > li { counter-increment: pay; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-3); align-items: baseline; }
+.pay-steps > li::before { content: counter(pay); font: 700 20px/1 var(--font-display); color: var(--skills); }
 .book-activities { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--space-5) var(--space-8); }
 .book-activities dt { font-weight: 700; color: var(--heading); }
 .prices { display: grid; gap: var(--space-3); }
