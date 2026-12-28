@@ -86,7 +86,7 @@ function Details({ id, level, category, signedIn }: { id: string; level: 1 | 2; 
           </section>
           <section className="book-section"><h2>Learning activities</h2>
             <dl className="book-activities">{ACTIVITIES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
-            <p className="nx-small nx-muted">This is a review book by Nexora Academy. It is not the official exam, and the mock exam uses the school’s own format. Lessons open after staff approve your account.</p>
+            <p className="nx-small nx-muted">This is a review book by Nexora Academy. It is not the official exam, and the mock exam uses the school’s own format. Lessons open after staff confirm your payment.</p>
           </section>
           <section className="book-section"><h2>How to pay</h2><HowToPay price={data.price} joined={signedIn} /></section>
         </>

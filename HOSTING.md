@@ -23,7 +23,7 @@ If the site does not start, open **Logs**. A short temporary password or an inco
 
 ## Test before students join
 
-- Register a test student on a phone, approve them as staff, finish one lesson, sign out and sign in again. The progress must still be there.
+- Register a test student on a phone, record their payment as staff (this opens the account and the book), finish one lesson, sign out and sign in again. The progress must still be there.
 - In Render, choose **Manual Deploy**, then **Restart service**. Sign in once more and check the progress again. This proves the disk is working.
 - Try to print a lesson. Only one line of text should come out.
 - Close the test account.

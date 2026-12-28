@@ -183,4 +183,12 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
     ['DELETE', /^\/api\/staff\/purchases\/(\d+)$/, 'staff', (c) => { c.db.prepare('DELETE FROM purchases WHERE id = ?').run(Number(c.params[0])); return ok }],
   ]
 }
-const openModule = (db: Db, userId: number, id: string) => db.prepare('INSERT OR IGNORE INTO enrollments VALUES (?, ?)').run(userId, id)
+/** A paid book opens for the student, and a waiting account is accepted with it. */
+function openModule(db: Db, userId: number, id: string) {
+  db.prepare('INSERT OR IGNORE INTO enrollments VALUES (?, ?)').run(userId, id)
+  db.prepare("UPDATE users SET status = 'active' WHERE id = ? AND status = 'pending'").run(userId)
+}
+
+/** Books and other items this student has paid for. Null is a payment without a book, such as a class. */
+export const paidItems = (db: Db, userId: number) =>
+  (db.prepare("SELECT DISTINCT module_id id FROM purchases WHERE user_id = ? AND status = 'paid'").all(userId) as { id: string | null }[]).map((p) => p.id)

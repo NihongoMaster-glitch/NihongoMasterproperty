@@ -12,9 +12,10 @@ export const CURRENCIES = ['PHP', 'JPY', 'USD', 'IDR', 'VND', 'NPR', 'MMK']
 const entry = (e: Entry) => [e.title, e.place, e.years].filter(Boolean).join(', ')
 
 /** Profile, files, exams and payments of one student, for staff. */
-export function StudentRecords({ id, modules, onModule }: { id: number; modules: ModuleInfo[]; onModule: (id: string) => void }) {
+export function StudentRecords({ id, waitingFor, modules, onModule }: { id: number; waitingFor: ModuleInfo | null; modules: ModuleInfo[]; onModule: (id: string) => void }) {
   const { data, error, reload } = useLoad<{ profile: Profile; documents: StudentFile[]; purchases: Purchase[]; exams: OfficialExam[] }>(`/staff/students/${id}/records`)
-  if (!data) return <Loading error={error} retry={reload} />
+  const prices = useLoad<Price[]>('/staff/prices')
+  if (!data || !prices.data) return <Loading error={error ?? prices.error} retry={() => { reload(); prices.reload() }} />
   const p = data.profile
   const rows: [string, string | string[]][] = [
     ['Name in Japanese', p.nameJa], ['Date of birth', p.birthDate && formatDay(p.birthDate)], ['Nationality', p.nationality], ['Phone', p.phone], ['Other contact', p.messenger], ['Address', p.address],
@@ -23,7 +24,7 @@ export function StudentRecords({ id, modules, onModule }: { id: number; modules:
   const filled = rows.filter(([, v]) => v.length)
   return (
     <>
-      <Payments id={id} rows={data.purchases} modules={modules} reload={(opened) => { reload(); if (opened) onModule(opened) }} />
+      <Payments id={id} waitingFor={waitingFor} prices={prices.data} rows={data.purchases} modules={modules} reload={(opened) => { reload(); if (opened) onModule(opened) }} />
       <div className="grid-2">
         <section className="nx-card nx-stack"><h2>Profile</h2>
           {filled.length ? <dl className="profile-facts">{filled.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{Array.isArray(v) ? v.map((x, i) => <div key={i}>{x}</div>) : v}</dd></div>)}</dl> : <p className="nx-muted">The student has not filled it in yet.</p>}
@@ -38,10 +39,13 @@ export function StudentRecords({ id, modules, onModule }: { id: number; modules:
   )
 }
 
-function Payments({ id, rows, modules, reload }: { id: number; rows: Purchase[]; modules: ModuleInfo[]; reload: (opened: string | null) => void }) {
-  const { data: prices } = useLoad<Price[]>('/staff/prices')
+function Payments({ id, waitingFor, prices, rows, modules, reload }: { id: number; waitingFor: ModuleInfo | null; prices: Price[]; rows: Purchase[]; modules: ModuleInfo[]; reload: (opened: string | null) => void }) {
   const empty = { item: '', moduleId: '', amount: '', currency: 'PHP', paidOn: today(), method: 'GCash', account: '', reference: '', status: 'paid' }
-  const [f, setF] = useState(empty)
+  const choose = (from: typeof empty, moduleId: string) => {
+    const m = modules.find((x) => x.id === moduleId), price = prices.find((x) => x.moduleId === moduleId)
+    return { ...from, moduleId, item: m ? `SSW ${m.level} ${m.name}` : from.item, ...(price && { amount: String(price.amount), currency: price.currency }) }
+  }
+  const [f, setF] = useState(() => (waitingFor ? choose(empty, waitingFor.id) : empty))
   const [state, setState] = useState<{ note?: string; error?: string }>({})
   const act = async (run: () => Promise<unknown>, opened: string | null, note: string) => {
     setState({})
@@ -50,11 +54,6 @@ function Payments({ id, rows, modules, reload }: { id: number; rows: Purchase[];
   const add = async (e: FormEvent) => {
     e.preventDefault()
     if (await act(() => api(`/staff/students/${id}/purchases`, f), f.status === 'paid' ? f.moduleId || null : null, 'Payment added.')) setF({ ...empty, currency: f.currency, method: f.method })
-  }
-  const pick = (moduleId: string) => {
-    const m = modules.find((x) => x.id === moduleId)
-    const price = prices?.find((x) => x.moduleId === moduleId)
-    setF({ ...f, moduleId, item: m ? `SSW ${m.level} ${m.name}` : f.item, ...(price && { amount: String(price.amount), currency: price.currency }) })
   }
   return (
     <section className="nx-card nx-stack">
@@ -65,10 +64,10 @@ function Payments({ id, rows, modules, reload }: { id: number; rows: Purchase[];
           <button className="nx-btn nx-btn--quiet" aria-label={`Delete payment for ${p.item}`} onClick={() => { if (confirm(`Delete the payment of ${money(p.amount, p.currency)} for ${p.item}? The student will not see it any more.`)) void act(() => api(`/staff/purchases/${p.id}`, undefined, 'DELETE'), null, 'Payment deleted.') }}>Delete</button>
         </div>)} /> : <p className="nx-muted">No payments recorded yet.</p>}
       <p role="status">{state.note}</p>
-      <details className="add-payment"><summary>Add a payment</summary>
+      <details className="add-payment" open={waitingFor ? true : undefined}><summary>Add a payment</summary>
         <form className="nx-stack" onSubmit={(e) => void add(e)}>
           <div className="grid-3">
-            <Select label="Module (optional)" value={f.moduleId} onChange={pick}><option value="">No module</option>{modules.map((m) => <option key={m.id} value={m.id}>SSW {m.level} {m.name}</option>)}</Select>
+            <Select label="Module (optional)" value={f.moduleId} onChange={(moduleId) => setF(choose(f, moduleId))}><option value="">No module</option>{modules.map((m) => <option key={m.id} value={m.id}>SSW {m.level} {m.name}</option>)}</Select>
             <Field label="What was bought" required maxLength={160} value={f.item} onChange={(e) => setF({ ...f, item: e.target.value })} />
             <Field label="Amount" required inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value.replace(/[,\s]/g, '') })} />
             <Select label="Currency" value={f.currency} onChange={(currency) => setF({ ...f, currency })}>{CURRENCIES.map((c) => <option key={c}>{c}</option>)}</Select>
@@ -78,7 +77,7 @@ function Payments({ id, rows, modules, reload }: { id: number; rows: Purchase[];
             <Field label="Receipt number (optional)" maxLength={60} value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} />
             <Select label="Status" value={f.status} onChange={(status) => setF({ ...f, status })}>{Object.entries(PAY_STATUS).map(([k, [, n]]) => <option key={k} value={k}>{n}</option>)}</Select>
           </div>
-          <p className="nx-small nx-muted">When a payment with a module is marked Paid, that module opens for the student. A refund does not close it, so change that under Account and modules.</p>
+          <p className="nx-small nx-muted">Choose Paid only after you see the money in your GCash or bank account. The book then opens for the student, and a waiting account is accepted. A refund does not close it, so change that under Account and modules.</p>
           <ErrorText>{state.error}</ErrorText>
           <div><button className="nx-btn">Add payment</button></div>
         </form>

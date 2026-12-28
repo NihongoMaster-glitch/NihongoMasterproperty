@@ -16,25 +16,19 @@ interface StudentRow extends User { createdAt: number; lessons: number; activeAt
 export function Students() {
   const { data, error, reload } = useLoad<StudentRow[]>('/staff/students')
   const { data: privacy } = useLoad<PrivacyInfo>('/privacy')
-  const [fault, setFault] = useState('')
   if (!data) return <Loading error={error} retry={reload} />
   const pending = data.filter((s) => s.status === 'pending')
   const asked = data.filter((s) => s.deletionAskedAt)
-  const approve = async (s: StudentRow) => {
-    setFault('')
-    try { await api(`/staff/students/${s.id}`, { status: 'active', modules: s.requested ? [s.requested.id] : [] }); reload() } catch (e) { setFault(message(e)) }
-  }
   return (
     <>
       <PageHead title="Students">{plural(data.length, 'account')}, {pending.length} waiting for approval</PageHead>
-      <ErrorText>{fault}</ErrorText>
       {privacy && !privacy.contact && <Notice><b>The privacy notice has no contact yet.</b> Add PRIVACY_CONTACT in your hosting settings before students join. HOSTING.md has the steps.</Notice>}
       {asked.length > 0 && <Notice><b>Asked for their data to be deleted:</b> {asked.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link to={`/staff/students/${s.id}`}>{s.name}</Link> ({formatDate(s.deletionAskedAt!)})</span>)}</Notice>}
       {pending.length > 0 && (
-        <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Waiting for approval</h2>
+        <section className="nx-card"><div className="lead" style={{ marginBottom: 16 }}><h2>Waiting for approval</h2><p className="nx-muted">Check that the money arrived, then record the payment. The account and the book open together.</p></div>
           <ul className="nx-list">{pending.map((s) => (
             <li key={s.id}><Status status={s.status} /><div><strong>{s.name}</strong><span className="nx-small nx-muted">{s.email} · {s.requested ? moduleName(s.requested) : 'No module chosen'}{s.requested && !s.requested.ready && ' (in preparation)'}</span></div>
-              <div className="nx-row"><Link to={`/staff/students/${s.id}`}>Details</Link><button className="nx-btn" onClick={() => void approve(s)} aria-label={`Approve ${s.name}`}>Approve</button></div></li>))}</ul></section>
+              <Link className="nx-btn" to={`/staff/students/${s.id}`} aria-label={`Record payment from ${s.name}`}>Record payment</Link></li>))}</ul></section>
       )}
       {data.length === 0 ? <p className="nx-muted">New students appear here after they create an account.</p> : (
         <div className="nx-tablewrap"><table className="nx-table"><thead><tr><th>Student</th><th>Number</th><th>Status</th><th>Lessons finished</th><th>Last activity</th></tr></thead>
@@ -44,7 +38,7 @@ export function Students() {
   )
 }
 
-interface StudentData extends User { modules: ModuleProgress[]; language: SkillProgress[]; weak: Topic[]; activity: Activity[]; mocks: { id: number; moduleId: string; submittedAt: number; score: number }[] }
+interface StudentData extends User { paid: (string | null)[]; modules: ModuleProgress[]; language: SkillProgress[]; weak: Topic[]; activity: Activity[]; mocks: { id: number; moduleId: string; submittedAt: number; score: number }[] }
 
 export function Student() {
   const { id } = useParams()
@@ -55,7 +49,10 @@ export function Student() {
 }
 
 function StudentView({ s, options, reload }: { s: StudentData; options: Options; reload: () => void }) {
-  const [mods, setMods] = useState(() => s.modules.length || s.status !== 'pending' ? s.modules.map((m) => m.id) : s.requested ? [s.requested.id] : [])
+  const [mods, setMods] = useState(() => s.modules.map((m) => m.id))
+  // Payments come first for a waiting student, and stay there when the payment opens the account.
+  const [payFirst] = useState(s.status === 'pending')
+  const canPick = (id: string) => mods.includes(id) || s.paid.includes(id) || s.modules.some((m) => m.id === id)
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [temp, setTemp] = useState('')
@@ -76,18 +73,21 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
     setError('')
     try { setTemp((await api<{ password: string }>(`/staff/students/${s.id}/reset`, {})).password) } catch (e) { setError(message(e)) }
   }
+  const records = <StudentRecords id={s.id} waitingFor={s.status === 'pending' ? s.requested : null} modules={options.modules} onModule={(m) => { setMods((x) => (x.includes(m) ? x : [...x, m])); reload() }} />
   return (
     <>
       <header className="lead"><p className="nx-small"><Link to="/">Students</Link></p><div className="nx-row"><h1>{s.name}</h1><Status status={s.status} /></div><p className="nx-muted">{s.email} · {s.studentNo}</p></header>
       {s.deletionAskedAt && <Notice><b>This student asked on {formatDate(s.deletionAskedAt)} for their data to be deleted.</b>{s.status === 'active' && ' Contact them to confirm, close the account, then delete it below.'}</Notice>}
+      {payFirst && records}
       <div className="grid-2">
         <section className="nx-card nx-stack">
           <h2>Account and modules</h2>
+          <p className="nx-small nx-muted">A book opens when you record its payment as Paid. Books that are not paid cannot be chosen here.</p>
           <div className="modules-pick">{options.modules.map((m) => (
-            <label key={m.id} className="check"><input type="checkbox" checked={mods.includes(m.id)} onChange={(e) => setMods(e.target.checked ? [...mods, m.id] : mods.filter((x) => x !== m.id))} /><span>{moduleName(m)}{!m.ready && <span className="nx-muted"> (in preparation)</span>}</span></label>))}</div>
+            <label key={m.id} className="check"><input type="checkbox" disabled={!canPick(m.id)} checked={mods.includes(m.id)} onChange={(e) => setMods(e.target.checked ? [...mods, m.id] : mods.filter((x) => x !== m.id))} /><span>{moduleName(m)}{!m.ready && <span className="nx-muted"> (in preparation)</span>}</span></label>))}</div>
           <ErrorText>{error}</ErrorText>
           <div className="nx-row">
-            {s.status === 'active' ? <button className="nx-btn" onClick={() => void save('active')}>Save modules</button> : <button className="nx-btn" onClick={() => void save('active')}>{s.status === 'pending' ? 'Approve student' : 'Open account again'}</button>}
+            {s.status === 'active' ? <button className="nx-btn" onClick={() => void save('active')}>Save modules</button> : (s.paid.length > 0 || s.modules.length > 0) && <button className="nx-btn" onClick={() => void save('active')}>{s.status === 'pending' ? 'Approve student' : 'Open account again'}</button>}
             {s.status !== 'suspended' && <button className="nx-btn nx-btn--outline" onClick={() => { if (confirm(`Close the account for ${s.name}? They will be signed out. Their progress is kept.`)) void save('suspended') }}>Close account</button>}
             <button className="nx-btn nx-btn--quiet" onClick={() => void reset()}>Reset password</button>
           </div>
@@ -108,7 +108,7 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
           {s.activity.length ? <ul className="nx-list">{s.activity.map((a) => <li key={a.id}><span className="nx-small nx-muted">{dayName(a.at)}</span><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.detail}</span></div><span /></li>)}</ul> : <p className="nx-muted">Nothing yet.</p>}
         </section>
       </div>
-      <StudentRecords id={s.id} modules={options.modules} onModule={(m) => { setMods((x) => (x.includes(m) ? x : [...x, m])); reload() }} />
+      {!payFirst && records}
       {s.status !== 'active' && (
         <form className="nx-card nx-stack" onSubmit={(e) => void remove(e)}>
           <h2>Delete this account for good</h2>

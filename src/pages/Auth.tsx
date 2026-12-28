@@ -77,7 +77,7 @@ export function Register() {
   return (
     <AuthPage>
       <form className="nx-stack" onSubmit={(e) => void submit(e)}>
-        <div className="lead"><h1>Create your account</h1><p className="nx-muted">Staff check each new account before lessons open.</p></div>
+        <div className="lead"><h1>Create your account</h1><p className="nx-muted">Lessons open after staff confirm your payment.</p></div>
         <Field label="Full name" autoComplete="name" required maxLength={100} value={form.name} onChange={set('name')} help="Your name appears across every lesson page." />
         <Field label="Email" type="email" autoComplete="username" required value={form.email} onChange={set('email')} />
         <Field label="Password" type="password" autoComplete="new-password" required minLength={12} maxLength={200} value={form.password} onChange={set('password')} help="At least 12 characters. Three or four words work well." />
@@ -117,13 +117,13 @@ export function Waiting() {
   const [checked, setChecked] = useState('')
   const check = async () => {
     setChecked('')
-    try { await refresh(); setChecked('Not approved yet. Please check again later.') } catch (e) { setChecked(message(e)) }
+    try { await refresh(); setChecked('Not confirmed yet. If you sent your receipt, please wait 3 to 5 minutes and check again.') } catch (e) { setChecked(message(e)) }
   }
   return (
     <AuthPage>
       <div className="nx-stack">
         <h1>Waiting for approval</h1>
-        <p>Thank you, {user!.name}. Nexora Academy staff will check your account. Lessons open as soon as it is approved.</p>
+        <p>Thank you, {user!.name}. Your book opens after Nexora Academy staff confirm your payment. After you send your receipt, please wait 3 to 5 minutes, then choose Check again.</p>
         {user!.requested && <p className="nx-muted">You asked for: SSW {user!.requested.level} {user!.requested.name}</p>}
         {user!.requested && <PayForBook id={user!.requested.id} />}
         <div className="nx-row">

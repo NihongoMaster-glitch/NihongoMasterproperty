@@ -7,7 +7,7 @@ import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
 import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
-import { documentsOf, examsOf, profileOf, purchasesOf, recordRoutes } from './records.ts'
+import { documentsOf, examsOf, paidItems, profileOf, purchasesOf, recordRoutes } from './records.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
 import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics, lessonIndex, reportAnswers } from './study.ts'
@@ -383,7 +383,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
     ['GET', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
       const u = student(c, c.params[0])
       const done = doneLessons(c.db, u.id)
-      return { ...me(u), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
+      return { ...me(u), paid: paidItems(c.db, u.id), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
         activity: c.db.prepare('SELECT id, track, title, detail, at FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(u.id),
         mocks: c.db.prepare('SELECT id, module_id moduleId, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 10').all(u.id) }
     }],
@@ -394,6 +394,10 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const mods = c.body.modules
       if (status !== 'active' && status !== 'suspended' && status !== 'pending') return fail(400, 'Choose a status.')
       if (!Array.isArray(mods) || !mods.every((m) => typeof m === 'string' && parseModuleId(m))) return fail(400, 'Choose modules from the list.')
+      const paid = paidItems(c.db, u.id), open = enrolledModules(c.db, u.id)
+      const unpaid = mods.find((m) => !open.includes(m) && !paid.includes(m))
+      if (unpaid) return fail(400, `Record the payment for SSW ${moduleInfo(unpaid)!.level} ${moduleInfo(unpaid)!.name} first. The book then opens by itself.`)
+      if (status === 'active' && u.status !== 'active' && !paid.length && !open.length) return fail(400, 'Record the payment first. The account then opens by itself.')
       transaction(c.db, () => {
         c.db.prepare('UPDATE users SET status = ? WHERE id = ?').run(status, u.id)
         c.db.prepare('DELETE FROM enrollments WHERE user_id = ?').run(u.id)

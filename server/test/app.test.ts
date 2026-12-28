@@ -38,7 +38,13 @@ const staff = client()
 async function newStudent(email: string, modules = ['ssw1-agriculture']) {
   const c = client()
   const { body } = await c.post('/api/register', form(email))
-  assert.equal((await staff.post(`/api/staff/students/${body.user.id}`, { status: 'active', modules })).status, 200)
+  const path = `/api/staff/students/${body.user.id}`
+  const paid = { amount: '899', currency: 'PHP', paidOn: '2027-01-02', method: 'GCash', status: 'paid' }
+  for (const moduleId of modules) assert.equal((await staff.post(`${path}/purchases`, { ...paid, item: 'Book', moduleId })).status, 200)
+  if (!modules.length) {
+    assert.equal((await staff.post(`${path}/purchases`, { ...paid, item: 'Speaking class' })).status, 200)
+    assert.equal((await staff.post(path, { status: 'active', modules })).status, 200)
+  }
   return Object.assign(c, { id: body.user.id as number })
 }
 async function finishLesson(c: Client, id: string, right = true) {
@@ -398,6 +404,7 @@ test('files left by a student who is not in a restored backup are removed at sta
 
 test('payments: staff record them, a paid module opens, and card numbers are refused', async () => {
   const c = await newStudent('pay@example.com', []), other = await newStudent('pay2@example.com', [])
+  db.prepare('DELETE FROM purchases WHERE user_id IN (?, ?)').run(c.id, other.id)
   const pay = { item: 'SSW 1 Agriculture', moduleId: 'ssw1-agriculture', amount: '1500.50', currency: 'PHP', paidOn: '2027-01-02', method: 'GCash', account: 'ends in 1234', reference: 'R-1', status: 'waiting' }
   const add = (extra = {}) => staff.post(`/api/staff/students/${c.id}/purchases`, { ...pay, ...extra })
   assert.equal((await c.post(`/api/staff/students/${c.id}/purchases`, pay)).status, 403)
@@ -460,4 +467,26 @@ test('prices: every book starts at PHP 899, and a price that staff change or rem
   const again = openDb(path)
   assert.deepEqual(rows(again), before)
   again.close()
+})
+
+test('a book opens only after its payment is recorded as Paid', async () => {
+  const c = client()
+  const { id } = (await c.post('/api/register', form('unpaid@example.com'))).body.user
+  const path = `/api/staff/students/${id}`, book = 'ssw1-agriculture'
+  const status = async () => (await c.get('/api/me')).body.user.status
+  const pay = { item: 'Book', moduleId: book, amount: '899', currency: 'PHP', paidOn: '2027-01-02', method: 'GCash', status: 'waiting' }
+  assert.equal((await staff.post(path, { status: 'active', modules: [book] })).status, 400)
+  assert.equal((await staff.post(path, { status: 'active', modules: [] })).status, 400)
+  assert.equal((await staff.post(`${path}/purchases`, pay)).status, 200)
+  assert.equal((await staff.post(path, { status: 'active', modules: [book] })).status, 400, 'a payment that is still waiting is not enough')
+  assert.equal(await status(), 'pending')
+  const [p] = (await staff.get(`${path}/records`)).body.purchases
+  assert.equal((await staff.post(`/api/staff/purchases/${p.id}`, { status: 'paid' })).status, 200)
+  assert.equal(await status(), 'active')
+  assert.equal((await c.get(`/api/modules/${book}`)).status, 200)
+  assert.equal((await staff.post(path, { status: 'active', modules: [book, 'ssw2-construction'] })).status, 400)
+  assert.equal((await staff.post(path, { status: 'suspended', modules: [book] })).status, 200)
+  assert.equal((await staff.post(`${path}/purchases`, { ...pay, status: 'paid' })).status, 200)
+  assert.equal((await staff.get(path)).body.status, 'suspended', 'a payment does not open a closed account')
+  assert.equal((await staff.post(path, { status: 'active', modules: [book] })).status, 200)
 })
