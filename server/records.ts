@@ -2,6 +2,7 @@ import { parseModuleId } from './content/categories.ts'
 import { moduleById } from './content/index.ts'
 import { transaction, type Db } from './db.ts'
 import { fail, text, type Ctx, type Route } from './http.ts'
+import { enrolledModules } from './study.ts'
 
 const MB = 1024 * 1024
 export const FILE_MAX = 4 * MB
@@ -9,6 +10,11 @@ const FILES_PER_STUDENT = 12
 const BYTES_PER_STUDENT = 20 * MB
 /** Leaves room on a 1 GB disk for the database and its daily copies. */
 const BYTES_IN_ALL = 400 * MB
+
+const RECEIPT = 'receipt'
+const RECEIPTS_PER_BOOK = 3
+/** Anyone can register, so files from waiting accounts can never fill the space that students need. */
+const BYTES_WAITING = 100 * MB
 
 export const DOCUMENT_KINDS = ['certificate', 'resume', 'id', 'other']
 export const LEVELS = ['none', 'kana', 'N5', 'N4', 'JFT-Basic A2', 'N3', 'N2', 'N1']
@@ -59,7 +65,15 @@ export function profileOf(db: Db, userId: number) {
   return { ...EMPTY, ...(row ? (JSON.parse(row.data) as typeof EMPTY) : {}), updatedAt: row?.updated_at ?? null }
 }
 
-export const documentsOf = (files: Db, userId: number) => files.prepare('SELECT id, name, kind, size, at FROM documents WHERE user_id = ? ORDER BY id DESC').all(userId)
+interface FileRow { id: number; name: string; kind: string; type: string; size: number; at: number; moduleId: string | null; state: 'sent' | 'refused' | 'used' }
+export const documentsOf = (files: Db, userId: number) => files.prepare('SELECT id, name, kind, type, size, at, module_id moduleId, state FROM documents WHERE user_id = ? ORDER BY id DESC').all(userId) as unknown as FileRow[]
+const ownFiles = (files: Db, userId: number) => documentsOf(files, userId).filter((f) => f.kind !== RECEIPT)
+const receiptsOf = (files: Db, userId: number) => documentsOf(files, userId).filter((f) => f.kind === RECEIPT)
+/** Receipts that staff still have to check. */
+export function openReceipts(db: Db, files: Db, userId: number) {
+  const open = enrolledModules(db, userId)
+  return receiptsOf(files, userId).filter((f) => f.state === 'sent' && !open.includes(f.moduleId!)).map(({ id, moduleId, at }) => ({ id, moduleId, at }))
+}
 export const purchasesOf = (db: Db, userId: number) =>
   (db.prepare('SELECT id, item, module_id moduleId, amount, currency, paid_on paidOn, method, account, reference, status FROM purchases WHERE user_id = ? ORDER BY paid_on DESC, id DESC').all(userId) as { amount: number }[])
     .map((p) => ({ ...p, amount: p.amount / 100 }))
@@ -84,6 +98,25 @@ function sendFile(c: Ctx, files: Db, userId: number, id: string) {
   c.res.end(Buffer.from(f.body))
 }
 
+/** Checks the file and the space that is left, then keeps it. */
+function saveFile(c: Ctx, files: Db, kind: string, moduleId: string | null = null) {
+  const given = (c.query.get('name') ?? '').replace(/[\p{Cc}/\\]/gu, ' ').trim()
+  const [ext, type] = fileType(c.file, given)
+  if (kind === RECEIPT && ext === '.docx') fail(400, 'Choose a photo, a screenshot or a PDF of your receipt.')
+  const name = `${given.replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 100) || 'File'}${ext}`
+  const mine = files.prepare('SELECT COALESCE(SUM(size), 0) size FROM documents WHERE user_id = ?').get(c.user.id) as { size: number }
+  if (mine.size + c.file.length > BYTES_PER_STUDENT) fail(400, `Your files can be ${BYTES_PER_STUDENT / MB} MB in all. Remove one first.`)
+  const all = files.prepare('SELECT COALESCE(SUM(size), 0) size FROM documents').get() as { size: number }
+  let left = BYTES_IN_ALL - all.size
+  if (c.user.status === 'pending') {
+    const waiting = new Set((c.db.prepare("SELECT id FROM users WHERE status = 'pending'").all() as { id: number }[]).map((u) => u.id))
+    const used = (files.prepare('SELECT user_id id, SUM(size) size FROM documents GROUP BY user_id').all() as { id: number; size: number }[]).reduce((n, r) => n + (waiting.has(r.id) ? r.size : 0), 0)
+    left = Math.min(left, BYTES_WAITING - used)
+  }
+  if (c.file.length > left) fail(507, 'The school’s file space is full. Please tell Nexora Academy staff.')
+  files.prepare('INSERT INTO documents (user_id, name, kind, type, size, body, at, module_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(c.user.id, name, kind, type, c.file.length, c.file, c.now, moduleId)
+}
+
 export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: number }): Route[] {
   const ok = { ok: true }
   return [
@@ -97,7 +130,7 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
         .run(id, cents(c.body.amount), oneOf(c.body.currency, CURRENCIES, 'a currency'), optional(c.body.note, 'The note', 120))
       return ok
     }],
-    ['GET', /^\/api\/profile$/, 'student', (c) => ({ ...profileOf(c.db, c.user.id), documents: documentsOf(files, c.user.id) })],
+    ['GET', /^\/api\/profile$/, 'student', (c) => ({ ...profileOf(c.db, c.user.id), documents: ownFiles(files, c.user.id) })],
     ['POST', /^\/api\/profile$/, 'student', (c) => {
       const b = c.body
       const name = text(b.name, 'Your full name', 100)
@@ -116,19 +149,36 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
 
     ['POST', /^\/api\/documents$/, 'student', (c) => {
       const kind = oneOf(c.query.get('kind'), DOCUMENT_KINDS, 'what kind of file this is')
-      const given = (c.query.get('name') ?? '').replace(/[\p{Cc}/\\]/gu, ' ').trim()
-      const [ext, type] = fileType(c.file, given)
-      const name = `${given.replace(/\.[a-z0-9]{1,5}$/i, '').slice(0, 100) || 'File'}${ext}`
-      const mine = files.prepare('SELECT COUNT(*) n, COALESCE(SUM(size), 0) size FROM documents WHERE user_id = ?').get(c.user.id) as { n: number; size: number }
-      if (mine.n >= FILES_PER_STUDENT) fail(400, `You can keep ${FILES_PER_STUDENT} files. Remove one first.`)
-      if (mine.size + c.file.length > BYTES_PER_STUDENT) fail(400, `Your files can be ${BYTES_PER_STUDENT / MB} MB in all. Remove one first.`)
-      const all = files.prepare('SELECT COALESCE(SUM(size), 0) size FROM documents').get() as { size: number }
-      if (all.size + c.file.length > BYTES_IN_ALL) fail(507, 'The school’s file space is full. Please tell Nexora Academy staff.')
-      files.prepare('INSERT INTO documents (user_id, name, kind, type, size, body, at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(c.user.id, name, kind, type, c.file.length, c.file, c.now)
+      if (ownFiles(files, c.user.id).length >= FILES_PER_STUDENT) fail(400, `You can keep ${FILES_PER_STUDENT} files. Remove one first.`)
+      saveFile(c, files, kind)
       return ok
     }, FILE_MAX],
     ['GET', /^\/api\/documents\/(\d+)$/, 'student', (c) => sendFile(c, files, c.user.id, c.params[0])],
-    ['DELETE', /^\/api\/documents\/(\d+)$/, 'student', (c) => { files.prepare('DELETE FROM documents WHERE id = ? AND user_id = ?').run(Number(c.params[0]), c.user.id); return ok }],
+    ['DELETE', /^\/api\/documents\/(\d+)$/, 'student', (c) => { files.prepare('DELETE FROM documents WHERE id = ? AND user_id = ? AND kind <> ?').run(Number(c.params[0]), c.user.id, RECEIPT); return ok }],
+
+    ['GET', /^\/api\/receipts\/([a-z0-9-]+)$/, 'joining', (c) => ({
+      open: enrolledModules(c.db, c.user.id).includes(c.params[0]),
+      receipts: receiptsOf(files, c.user.id).filter((f) => f.moduleId === c.params[0] && f.state !== 'used').map(({ id, name, at, state }) => ({ id, name, at, refused: state === 'refused' })),
+    })],
+    ['POST', /^\/api\/receipts\/([a-z0-9-]+)$/, 'joining', (c) => {
+      const id = c.params[0]
+      if (!parseModuleId(id)) fail(404, 'This book was not found.')
+      if (enrolledModules(c.db, c.user.id).includes(id)) fail(400, 'This book is already open for you.')
+      if (receiptsOf(files, c.user.id).filter((f) => f.moduleId === id && f.state === 'sent').length >= RECEIPTS_PER_BOOK) fail(400, 'Staff already have your receipts for this book. Please wait while they check.')
+      saveFile(c, files, RECEIPT, id)
+      return ok
+    }, FILE_MAX],
+    // Once the book is open, the receipt stays with the payment record.
+    ['DELETE', /^\/api\/receipts\/(\d+)$/, 'joining', (c) => {
+      const f = receiptsOf(files, c.user.id).find((x) => x.id === Number(c.params[0])) ?? fail(404, 'This receipt was not found.')
+      if (f.state === 'used' || enrolledModules(c.db, c.user.id).includes(f.moduleId!)) fail(400, 'This receipt belongs to a confirmed payment. Ask staff if you need it removed.')
+      files.prepare('DELETE FROM documents WHERE id = ?').run(f.id)
+      return ok
+    }],
+    ['POST', /^\/api\/staff\/students\/(\d+)\/receipts\/(\d+)$/, 'staff', (c) => {
+      const r = files.prepare("UPDATE documents SET state = ? WHERE id = ? AND user_id = ? AND kind = ? AND state <> 'used'").run(c.body.refused ? 'refused' : 'sent', Number(c.params[1]), student(c, c.params[0]).id, RECEIPT)
+      return r.changes ? ok : fail(404, 'This receipt was not found.')
+    }],
 
     ['GET', /^\/api\/purchases$/, 'student', (c) => purchasesOf(c.db, c.user.id)],
 
@@ -168,6 +218,7 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
         c.db.prepare('INSERT INTO purchases (user_id, item, module_id, amount, currency, paid_on, method, account, reference, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(...row)
         if (mod && status === 'paid') openModule(c.db, id, mod)
       })
+      if (mod && status === 'paid') settleReceipts(files, id, mod)
       return ok
     }],
     ['POST', /^\/api\/staff\/purchases\/(\d+)$/, 'staff', (c) => {
@@ -178,6 +229,7 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
         c.db.prepare('UPDATE purchases SET status = ? WHERE id = ?').run(status, Number(c.params[0]))
         if (p.module_id && status === 'paid') openModule(c.db, p.user_id, p.module_id)
       })
+      if (p.module_id && status === 'paid') settleReceipts(files, p.user_id, p.module_id)
       return ok
     }],
     ['DELETE', /^\/api\/staff\/purchases\/(\d+)$/, 'staff', (c) => { c.db.prepare('DELETE FROM purchases WHERE id = ?').run(Number(c.params[0])); return ok }],
@@ -188,6 +240,9 @@ function openModule(db: Db, userId: number, id: string) {
   db.prepare('INSERT OR IGNORE INTO enrollments VALUES (?, ?)').run(userId, id)
   db.prepare("UPDATE users SET status = 'active' WHERE id = ? AND status = 'pending'").run(userId)
 }
+
+/** So an old receipt never comes back as a new one, for example after a refund. */
+const settleReceipts = (files: Db, userId: number, id: string) => files.prepare("UPDATE documents SET state = 'used' WHERE user_id = ? AND module_id = ? AND kind = ? AND state = 'sent'").run(userId, id, RECEIPT)
 
 /** Books and other items this student has paid for. Null is a payment without a book, such as a class. */
 export const paidItems = (db: Db, userId: number) =>

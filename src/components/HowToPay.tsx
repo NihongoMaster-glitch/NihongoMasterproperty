@@ -9,7 +9,7 @@ export function HowToPay({ price, joined = false }: { price: Price | null; joine
     ...(joined ? [] : ['Create your account and choose this book.']),
     'Ask Nexora Academy staff for the GCash or bank details.',
     `Pay ${price ? money(price.amount, price.currency) : 'the price staff tell you'} by ${PAY_WITH}.`,
-    'Send your receipt to staff. They confirm the payment and open your book. This can take 3 to 5 minutes.',
+    `Upload your receipt ${joined ? 'below' : 'on this site'}. Staff confirm the payment and open your book. This can take 3 to 5 minutes.`,
   ]
   return (
     <>

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { createServer, type Server } from 'node:http'
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { after, before, test } from 'node:test'
 import { createApp } from '../app.ts'
 import { hashPassword } from '../auth.ts'
@@ -489,4 +490,77 @@ test('a book opens only after its payment is recorded as Paid', async () => {
   assert.equal((await staff.post(`${path}/purchases`, { ...pay, status: 'paid' })).status, 200)
   assert.equal((await staff.get(path)).body.status, 'suspended', 'a payment does not open a closed account')
   assert.equal((await staff.post(path, { status: 'active', modules: [book] })).status, 200)
+})
+
+test('receipts: a waiting student sends one, only staff see it, and a confirmed payment uses it', async () => {
+  const c = client(), book = 'ssw1-agriculture', now = () => files.prepare('SELECT COUNT(*) n FROM documents WHERE user_id = ?').get(id) as { n: number }
+  const { id } = (await c.post('/api/register', form('receipt@example.com'))).body.user
+  const path = `/api/staff/students/${id}`, png = Buffer.from('\x89PNG\r\n\x1a\nx', 'latin1')
+  const send = (who: { cookie: string }, body = png, to = book, name = 'gcash.png') =>
+    fetch(`${base}/api/receipts/${to}?${new URLSearchParams({ name })}`, { method: 'POST', headers: { cookie: who.cookie, 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(body) })
+  const list = async () => ((await staff.get('/api/staff/students')).body as { id: number; receipts: { id: number; moduleId: string }[] }[]).find((s) => s.id === id)!.receipts
+
+  assert.equal((await upload(c, 'a.pdf', PDF)).status, 403, 'other files still need an open account')
+  assert.equal((await send({ cookie: '' })).status, 401)
+  assert.equal((await send(staff)).status, 403)
+  assert.equal((await send(c, Buffer.from('<script>'))).status, 400)
+  assert.equal((await send(c, Buffer.from('PK\x03\x04', 'latin1'), book, 'a.docx')).status, 400)
+  assert.equal((await send(c, png, 'nope')).status, 404)
+  assert.equal((await send(c, Buffer.concat([png, Buffer.alloc(FILE_MAX)]))).status, 413)
+  assert.equal(now().n, 0)
+  for (let i = 0; i < 3; i++) assert.equal((await send(c)).status, 200)
+  assert.equal((await send(c)).status, 400, 'three at a time for one book')
+  const [first, second] = await list()
+  assert.equal((await list()).length, 3)
+
+  const other = await newStudent('receipt2@example.com')
+  assert.equal((await other.del(`/api/receipts/${first.id}`)).status, 404)
+  assert.equal((await other.post(`${path}/receipts/${first.id}`, { refused: true })).status, 403)
+  assert.equal((await fetch(`${base}/api/documents/${first.id}`, { headers: { cookie: other.cookie } })).status, 404)
+  assert.equal((await fetch(`${base}${path}/documents/${first.id}`, { headers: { cookie: staff.cookie } })).status, 200)
+
+  assert.equal((await staff.post(`${path}/receipts/${first.id}`, { refused: true })).status, 200)
+  assert.equal((await c.get(`/api/receipts/${book}`)).body.receipts.filter((r: { refused: boolean }) => r.refused).length, 1)
+  assert.equal((await c.del(`/api/receipts/${second.id}`)).status, 200)
+  assert.equal((await list()).length, 1)
+  assert.equal((await c.get('/api/me')).body.user.status, 'pending', 'a receipt alone opens nothing')
+
+  assert.equal((await staff.post(`${path}/purchases`, { item: 'Book', moduleId: book, amount: '899', currency: 'PHP', paidOn: '2027-01-02', method: 'GCash', status: 'paid' })).status, 200)
+  assert.equal((await c.get(`/api/receipts/${book}`)).body.open, true)
+  assert.equal((await send(c)).status, 400)
+  const kept = (await staff.get(`${path}/records`)).body.documents.find((f: { state: string }) => f.state === 'used')
+  assert.equal((await c.del(`/api/receipts/${kept.id}`)).status, 400)
+  assert.equal((await c.del(`/api/documents/${kept.id}`)).status, 200)
+  assert.equal(now().n, 2, 'a used receipt cannot be removed by the student')
+  assert.equal((await c.get('/api/profile')).body.documents.length, 0, 'receipts are not among the profile files')
+  assert.equal((await staff.post(path, { status: 'active', modules: [] })).status, 200)
+  assert.equal((await list()).length, 0, 'a used receipt does not come back after a refund')
+  assert.equal((await send(c)).status, 200)
+  assert.equal((await list()).length, 1)
+  assert.equal((await staff.post(path, { status: 'suspended', modules: [] })).status, 200)
+  assert.equal((await send(c)).status, 401, 'closing an account signs the student out')
+})
+
+test('receipts from waiting accounts cannot fill the space of the school', async () => {
+  const c = client()
+  const { id } = (await c.post('/api/register', form('space@example.com'))).body.user
+  const filler = (await client().post('/api/register', form('space2@example.com'))).body.user.id
+  files.prepare("INSERT INTO documents (user_id, name, kind, type, size, body, at) VALUES (?, 'a.png', 'receipt', 'image/png', ?, x'00', 0)").run(filler, 100 * 1024 * 1024)
+  const send = () => fetch(`${base}/api/receipts/ssw1-agriculture?name=a.pdf`, { method: 'POST', headers: { cookie: c.cookie, 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(PDF) })
+  assert.equal((await send()).status, 507)
+  assert.equal((await staff.post(`/api/staff/students/${id}/purchases`, { item: 'Book', moduleId: 'ssw2-construction', amount: '899', currency: 'PHP', paidOn: '2027-01-02', method: 'GCash', status: 'paid' })).status, 200)
+  assert.equal((await send()).status, 200, 'an accepted student still has space')
+  files.prepare('DELETE FROM documents WHERE user_id = ?').run(filler)
+})
+
+test('an older file store gets the receipt columns and keeps its files', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nx-files-')), path = join(dir, 'files.db')
+  const old = new DatabaseSync(path)
+  old.exec("CREATE TABLE documents (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, type TEXT NOT NULL, size INTEGER NOT NULL, body BLOB NOT NULL, at INTEGER NOT NULL); INSERT INTO documents VALUES (1, 1, 'a.pdf', 'id', 'application/pdf', 1, x'00', 0)")
+  old.close()
+  openFiles(path).close()
+  const again = openFiles(path)
+  assert.deepEqual({ ...again.prepare('SELECT name, state, module_id FROM documents').get() }, { name: 'a.pdf', state: 'sent', module_id: null })
+  again.close()
+  rmSync(dir, { recursive: true })
 })

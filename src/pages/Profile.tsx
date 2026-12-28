@@ -8,8 +8,8 @@ import { useLoad } from '../useLoad.ts'
 export const LEVEL_NAMES: Record<string, string> = {
   none: 'I have not started', kana: 'I am learning hiragana and katakana', N5: 'JLPT N5', N4: 'JLPT N4', 'JFT-Basic A2': 'JFT-Basic A2', N3: 'JLPT N3', N2: 'JLPT N2', N1: 'JLPT N1',
 }
-export const KIND_NAMES: Record<DocumentKind, string> = { certificate: 'Certificate', resume: 'Resume', id: 'ID or personal document', other: 'Other' }
-const MAX = 4 * 1024 * 1024
+export const KIND_NAMES: Record<Exclude<DocumentKind, 'receipt'>, string> = { certificate: 'Certificate', resume: 'Resume', id: 'ID or personal document', other: 'Other' }
+export const MAX = 4 * 1024 * 1024
 
 type ProfileData = Profile & { documents: StudentFile[] }
 
@@ -98,13 +98,13 @@ function Entries({ title, labels, add, value, onChange }: { title: string; label
 export function FileList({ files, path, remove }: { files: StudentFile[]; path: string; remove?: (f: StudentFile) => void }) {
   return (
     <ul className="nx-list">{files.map((f) => (
-      <li key={f.id}><span className="nx-badge">{KIND_NAMES[f.kind]}</span><div style={{ overflowWrap: 'anywhere' }}><strong>{f.name}</strong><span className="nx-small nx-muted">{fileSize(f.size)}, added {formatDate(f.at)}</span></div>
+      <li key={f.id}><span className="nx-badge">{f.kind === 'receipt' ? 'Receipt' : KIND_NAMES[f.kind]}</span><div style={{ overflowWrap: 'anywhere' }}><strong>{f.name}</strong><span className="nx-small nx-muted">{fileSize(f.size)}, added {formatDate(f.at)}</span></div>
         <div className="nx-row"><a href={`/api${path}/${f.id}`} download aria-label={`Download ${f.name}`}>Download</a>{remove && <button type="button" className="nx-btn nx-btn--quiet" onClick={() => remove(f)} aria-label={`Remove ${f.name}`}>Remove</button>}</div></li>))}</ul>
   )
 }
 
 function Files({ files, reload }: { files: StudentFile[]; reload: () => void }) {
-  const [kind, setKind] = useState<DocumentKind>('certificate')
+  const [kind, setKind] = useState<keyof typeof KIND_NAMES>('certificate')
   const [state, setState] = useState<{ note?: string; error?: string; busy?: boolean }>({})
   const picker = useRef<HTMLInputElement>(null)
   const send = async (e: FormEvent) => {
@@ -129,7 +129,7 @@ function Files({ files, reload }: { files: StudentFile[]; reload: () => void }) 
       <h2>My files</h2>
       <p>Add your certificates, resume and other documents. Do not add photos of bank cards.</p>
       <form className="add-file" onSubmit={(e) => void send(e)}>
-        <Select label="Kind of file" value={kind} onChange={(k) => setKind(k as DocumentKind)}>{Object.entries(KIND_NAMES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
+        <Select label="Kind of file" value={kind} onChange={(k) => setKind(k as keyof typeof KIND_NAMES)}>{Object.entries(KIND_NAMES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</Select>
         <div className="nx-field"><label htmlFor="file">File</label><input ref={picker} id="file" type="file" className="nx-input" accept=".pdf,.jpg,.jpeg,.png,.docx" aria-describedby="file-h" onChange={() => setState({})} /><p id="file-h" className="nx-field__help">PDF, JPG, PNG or Word. Up to 4 MB each, 12 files.</p></div>
         <button className="nx-btn" disabled={state.busy}>{state.busy ? 'Adding…' : 'Add file'}</button>
       </form>

@@ -104,10 +104,13 @@ PRAGMA busy_timeout = 5000;
 PRAGMA secure_delete = ON;
 CREATE TABLE IF NOT EXISTS documents (
   id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL,
-  type TEXT NOT NULL, size INTEGER NOT NULL, body BLOB NOT NULL, at INTEGER NOT NULL
+  type TEXT NOT NULL, size INTEGER NOT NULL, body BLOB NOT NULL, at INTEGER NOT NULL,
+  module_id TEXT, state TEXT NOT NULL DEFAULT 'sent' -- a receipt is sent, refused or used
 );
 CREATE INDEX IF NOT EXISTS documents_user ON documents (user_id);
 `)
+  const columns = new Set((db.prepare('PRAGMA table_info(documents)').all() as { name: string }[]).map((c) => c.name))
+  for (const [name, type] of [['module_id', 'TEXT'], ['state', "TEXT NOT NULL DEFAULT 'sent'"]]) if (!columns.has(name)) db.exec(`ALTER TABLE documents ADD COLUMN ${name} ${type}`)
   return db
 }
 

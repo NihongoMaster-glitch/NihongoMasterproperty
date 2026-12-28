@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { CATEGORIES, moduleId } from '../../server/content/categories.ts'
 import type { ModuleProgress, Purchase, SkillProgress } from '../api.ts'
 import { PurchaseTable } from '../components/Purchases.tsx'
-import { LevelBadge, Loading, PageHead, Tile } from '../components/ui.tsx'
+import { LevelBadge, Loading, PageHead, Select, Tile } from '../components/ui.tsx'
 import { useSession, useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 import { PasswordForm } from './Auth.tsx'
@@ -23,6 +24,7 @@ export function Account() {
 }
 
 function CanLearn() {
+  const navigate = useNavigate()
   const { data, error, reload } = useLoad<{ modules: ModuleProgress[]; language: SkillProgress[] }>('/dashboard')
   return (
     <section className="nx-card">
@@ -32,7 +34,10 @@ function CanLearn() {
           <li><Tile text="言葉" track="language" soft /><div><strong>Japanese language</strong><span className="nx-small nx-muted">{data.language.map((s) => s.en).join(', ')}</span></div><Link to="/language" aria-label="Open Japanese language">Open</Link></li>
           {data.modules.map((m) => <li key={m.id}><Tile text={m.kanji} soft /><div><strong>{m.name}</strong><span className="nx-small"><LevelBadge level={m.level} />{!m.ready && <span className="nx-muted"> In preparation</span>}</span></div><Link to={`/skills/${m.id}`} aria-label={`Open ${m.name}`}>Open</Link></li>)}
         </ul>)}
-      <p className="nx-small nx-muted" style={{ marginTop: 16 }}>To add another job category, ask Nexora Academy staff.</p>
+      {data && <div style={{ marginTop: 24, maxWidth: 420 }}><Select label="Buy another book" value="" onChange={(id) => { if (id) navigate(`/books/${id}`) }}>
+        <option value="">Choose a book to see its price</option>
+        {CATEGORIES.flatMap((k) => k.levels.map((l) => ({ id: moduleId(l, k.slug), name: `SSW ${l} ${k.en}` }))).filter((b) => !data.modules.some((m) => m.id === b.id)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+      </Select></div>}
     </section>
   )
 }

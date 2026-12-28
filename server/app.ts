@@ -7,7 +7,7 @@ import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
 import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
-import { documentsOf, examsOf, paidItems, profileOf, purchasesOf, recordRoutes } from './records.ts'
+import { documentsOf, examsOf, openReceipts, paidItems, profileOf, purchasesOf, recordRoutes } from './records.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
 import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics, lessonIndex, reportAnswers } from './study.ts'
@@ -379,11 +379,11 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
     ['GET', /^\/api\/staff\/students$/, 'staff', (c) =>
       (c.db.prepare(`SELECT u.*, (SELECT COUNT(*) FROM lessons_done d WHERE d.user_id = u.id) lessons, (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id) active_at
         FROM users u WHERE role = 'student' ORDER BY status = 'pending' DESC, name`).all() as unknown as (User & { created_at: number; lessons: number; active_at: number | null })[])
-        .map((u) => ({ ...me(u), createdAt: u.created_at, lessons: u.lessons, activeAt: u.active_at, modules: enrolledModules(c.db, u.id) }))],
+        .map((u) => ({ ...me(u), createdAt: u.created_at, lessons: u.lessons, activeAt: u.active_at, modules: enrolledModules(c.db, u.id), receipts: openReceipts(c.db, files, u.id) }))],
     ['GET', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
       const u = student(c, c.params[0])
       const done = doneLessons(c.db, u.id)
-      return { ...me(u), paid: paidItems(c.db, u.id), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
+      return { ...me(u), paid: paidItems(c.db, u.id), receipts: openReceipts(c.db, files, u.id), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
         activity: c.db.prepare('SELECT id, track, title, detail, at FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(u.id),
         mocks: c.db.prepare('SELECT id, module_id moduleId, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 10').all(u.id) }
     }],
@@ -520,11 +520,11 @@ export function createApp({ db, files = openFiles(':memory:'), staticDir, secure
       if (access !== 'public') {
         if (!user) return send(401, { error: 'Please sign in again.' })
         if (access !== 'signedIn' || url.pathname.startsWith('/api/lessons/')) {
-          if (user.status !== 'active') fail(403, 'Your account is waiting for approval.')
+          if (user.status !== 'active' && !(access === 'joining' && user.status === 'pending')) fail(403, 'Your account is waiting for approval.')
           if (user.must_change) fail(403, 'Change your password first.')
           if (needsPrivacy(user)) fail(403, 'Read the privacy notice first.')
         }
-        if ((access === 'student' || access === 'staff') && user.role !== access) fail(403, 'This page is not for your account.')
+        if ((access === 'student' || access === 'staff') && user.role !== access || access === 'joining' && user.role !== 'student') fail(403, 'This page is not for your account.')
       }
       const forwarded = ipHeader ? String(req.headers[ipHeader] ?? '').split(',').at(-1)?.trim() : ''
       const file = upload ? await readFile(req, upload) : Buffer.alloc(0)

@@ -21,8 +21,9 @@ export interface Profile {
   nameJa: string; phone: string; messenger: string; address: string; birthDate: string; nationality: string; goal: string; level: string
   education: Entry[]; work: Entry[]; other: string; updatedAt: number | null
 }
-export type DocumentKind = 'certificate' | 'resume' | 'id' | 'other'
-export interface StudentFile { id: number; name: string; kind: DocumentKind; size: number; at: number }
+export type DocumentKind = 'certificate' | 'resume' | 'id' | 'other' | 'receipt'
+export interface StudentFile { id: number; name: string; kind: DocumentKind; type: string; size: number; at: number; moduleId: string | null; state: 'sent' | 'refused' | 'used' }
+export interface OpenReceipt { id: number; moduleId: string; at: number }
 export interface Purchase { id: number; item: string; moduleId: string | null; amount: number; currency: string; paidOn: string; method: string; account: string; reference: string; status: 'paid' | 'waiting' | 'refunded' }
 export interface OfficialExam { id: number; name: string; date: string; status: 'planned' | 'waiting' | 'passed' | 'failed'; score: string }
 

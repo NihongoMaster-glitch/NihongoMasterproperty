@@ -16,7 +16,7 @@ const STEPS = [
 ]
 const QUESTIONS = [
   ['Can I study on my phone?', 'Yes. The site works on a phone, tablet or computer. You need an internet connection.'],
-  ['How do I pay?', 'By GCash or bank transfer. Create your account first, then ask Nexora Academy staff for the payment details. Each book page shows its price and the steps. After you send your receipt, confirmation can take 3 to 5 minutes.'],
+  ['How do I pay?', 'By GCash or bank transfer. Create your account first, then ask Nexora Academy staff for the payment details. Each book page shows its price and the steps. After you upload your receipt, confirmation can take 3 to 5 minutes.'],
   ['Can I print the lessons?', 'No. Lessons are studied in this site only, and printing is turned off.'],
   ['Is this the official exam?', 'No. Nexora Academy helps you review. The official exam organization for your job sets the real exam, its dates and its rules.'],
   ['I already have an account. Where is my progress?', 'It is saved. Sign in and continue from your dashboard.'],

@@ -20,7 +20,7 @@ function NoticeText() {
         <li><b>Your account:</b> name, email, student number, the exam level and job category you chose, and when you agreed to this notice and the lesson rules. Your password is stored in a scrambled form that we cannot read.</li>
         <li><b>Your study:</b> lessons you open and finish, your answers, review cards, mock exam scores, weak areas and activity.</li>
         <li><b>Your profile, if you fill it in:</b> phone and other contact, address, date of birth, nationality, goal, Japanese level, education, work experience and official exam results. You choose what to add, except your name.</li>
-        <li><b>Files you add:</b> certificates, your resume and other documents.</li>
+        <li><b>Files you add:</b> certificates, your resume, other documents, and receipts for your payments to the school.</li>
         <li><b>Your payments to the school:</b> what you bought, when, how much, how you paid and the receipt number. We keep at most the last 4 digits of a card or account. You do not pay on this site.</li>
         <li><b>Your writing:</b> what you send to your teacher, and the feedback.</li>
       </ul>
@@ -38,7 +38,7 @@ function NoticeText() {
       <h2>Who can see it</h2>
       <p>Nexora Academy staff with a staff account can see your account, profile, files, payments, progress and writing. Other students cannot. A hosting company stores the site and its data for us, so your information may be stored outside the country where you live. We do not send your information to an employer or recruitment agency from this site unless you agree first.</p>
       <h2>How long we keep it</h2>
-      <p>We keep it while you study with us. When your account is closed, we keep it until it is no longer needed or you ask us to delete it. You can remove a file yourself at any time. Files are not in our daily backups. After deletion, other information can stay in those backups for up to 14 days. Everything can stay for a limited time in our hosting company’s own backups.</p>
+      <p>We keep it while you study with us. When your account is closed, we keep it until it is no longer needed or you ask us to delete it. You can remove your own files at any time. A payment receipt stays after staff confirm the payment, and you can ask staff to remove it. Files are not in our daily backups. After deletion, other information can stay in those backups for up to 14 days. Everything can stay for a limited time in our hosting company’s own backups.</p>
       <h2>What you can do</h2>
       <ul>
         <li>Open <b>My Account</b> to download a copy of your data.</li>

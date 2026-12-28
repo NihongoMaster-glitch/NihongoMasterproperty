@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { moduleId, parseModuleId, type Category } from '../../server/content/categories.ts'
 import type { Book } from '../api.ts'
 import { HowToPay, PAY_WITH } from '../components/HowToPay.tsx'
+import { SendReceipt } from '../components/SendReceipt.tsx'
 import { Loading } from '../components/ui.tsx'
 import { money, plural } from '../format.ts'
 import { useSession } from '../session.tsx'
@@ -39,13 +40,13 @@ export function BookPage({ id }: { id: string }) {
         {user ? <Link to="/">My site</Link> : <Link to="/sign-in">Sign in</Link>}
       </header>
       <main className="land__band book-page">
-        {parsed ? <Details id={id} level={parsed.level} category={parsed.category} signedIn={!!user} /> : <div className="nx-stack"><h1>Book not found</h1><p><Link to="/" state="jobs">See all job categories</Link></p></div>}
+        {parsed ? <Details id={id} level={parsed.level} category={parsed.category} signedIn={!!user} canSend={user?.role === 'student' && !user.mustAgree && !user.mustChange} /> : <div className="nx-stack"><h1>Book not found</h1><p><Link to="/" state="jobs">See all job categories</Link></p></div>}
       </main>
     </div>
   )
 }
 
-function Details({ id, level, category, signedIn }: { id: string; level: 1 | 2; category: Category; signedIn: boolean }) {
+function Details({ id, level, category, signedIn, canSend }: { id: string; level: 1 | 2; category: Category; signedIn: boolean; canSend: boolean }) {
   const { data, error, reload } = useLoad<Book>(`/books/${id}`)
   const total = data?.units.reduce((n, u) => n + u.questions, 0) ?? 0
   const words = data?.units.reduce((n, u) => n + u.words, 0) ?? 0
@@ -88,7 +89,7 @@ function Details({ id, level, category, signedIn }: { id: string; level: 1 | 2; 
             <dl className="book-activities">{ACTIVITIES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
             <p className="nx-small nx-muted">This is a review book by Nexora Academy. It is not the official exam, and the mock exam uses the school’s own format. Lessons open after staff confirm your payment.</p>
           </section>
-          <section className="book-section"><h2>How to pay</h2><HowToPay price={data.price} joined={signedIn} /></section>
+          <section className="book-section"><h2>How to pay</h2><HowToPay price={data.price} joined={canSend} />{canSend && <SendReceipt id={id} />}</section>
         </>
       )}
     </>

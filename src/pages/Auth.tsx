@@ -2,6 +2,7 @@ import { useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, message, type Book, type User } from '../api.ts'
 import { HowToPay } from '../components/HowToPay.tsx'
+import { SendReceipt } from '../components/SendReceipt.tsx'
 import { ErrorText, Field, Loading, Notice, Select } from '../components/ui.tsx'
 import { parseModuleId } from '../../server/content/categories.ts'
 import { PRIVACY_VERSION } from '../../server/privacy.ts'
@@ -107,9 +108,9 @@ export function Register() {
   )
 }
 
-function PayForBook({ id }: { id: string }) {
+function PayForBook({ id, onOpen }: { id: string; onOpen: () => void }) {
   const { data, error, reload } = useLoad<Book>(`/books/${id}`)
-  return <section className="nx-stack"><h2>How to pay</h2>{data ? <HowToPay price={data.price} joined /> : <Loading error={error} retry={reload} />}</section>
+  return <section className="nx-stack"><h2>How to pay</h2>{data ? <HowToPay price={data.price} joined /> : <Loading error={error} retry={reload} />}<SendReceipt id={id} onOpen={onOpen} /></section>
 }
 
 export function Waiting() {
@@ -123,9 +124,9 @@ export function Waiting() {
     <AuthPage>
       <div className="nx-stack">
         <h1>Waiting for approval</h1>
-        <p>Thank you, {user!.name}. Your book opens after Nexora Academy staff confirm your payment. After you send your receipt, please wait 3 to 5 minutes, then choose Check again.</p>
+        <p>Thank you, {user!.name}. Your book opens after Nexora Academy staff confirm your payment. After you send your receipt, please wait 3 to 5 minutes. This page opens your book by itself.</p>
         {user!.requested && <p className="nx-muted">You asked for: SSW {user!.requested.level} {user!.requested.name}</p>}
-        {user!.requested && <PayForBook id={user!.requested.id} />}
+        {user!.requested && <PayForBook id={user!.requested.id} onOpen={() => void refresh()} />}
         <div className="nx-row">
           <button className="nx-btn" onClick={() => void check()}>Check again</button>
           <button className="nx-btn nx-btn--outline" onClick={() => void signOut()}>Sign out</button>
