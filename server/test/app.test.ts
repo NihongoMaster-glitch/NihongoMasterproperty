@@ -433,7 +433,7 @@ test('books: open to everyone, without lesson text, and only staff set prices', 
   const path = '/api/books/ssw1-nursing-care'
   const book = (await guest.get(path)).body
   assert.equal(book.units.length, 5)
-  assert.equal(book.price, null)
+  assert.equal(book.price.amount, 899)
   assert.deepEqual(Object.keys(book).sort(), ['mock', 'price', 'units'])
   for (const u of book.units) assert.deepEqual(Object.keys(u).sort(), ['questions', 'summary', 'title', 'words'])
   for (const m of MODULES) assert.equal((await guest.get(`/api/books/${m.id}`)).status, 200)
@@ -448,11 +448,11 @@ test('books: open to everyone, without lesson text, and only staff set prices', 
   assert.equal((await guest.get(path)).body.price, null)
 })
 
-test('prices: SSW 2 books start at PHP 899, and a price that staff change or remove stays that way', () => {
+test('prices: every book starts at PHP 899, and a price that staff change or remove stays that way', () => {
   const path = join(mkdtempSync(join(tmpdir(), 'nexora-prices-')), 'site.db')
   const rows = (d: Db) => d.prepare('SELECT module_id id, amount, currency FROM prices ORDER BY id').all() as { id: string; amount: number; currency: string }[]
   const first = openDb(path)
-  assert.deepEqual(rows(first).map((r) => r.id), MODULES.filter((m) => m.level === 2).map((m) => m.id).sort())
+  assert.deepEqual(rows(first).map((r) => r.id), MODULES.map((m) => m.id).sort())
   assert.ok(rows(first).every((r) => r.amount === 89900 && r.currency === 'PHP'))
   first.exec("DELETE FROM prices WHERE module_id = 'ssw2-aviation'; UPDATE prices SET amount = 100000 WHERE module_id = 'ssw2-construction'")
   const before = rows(first)

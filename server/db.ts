@@ -6,7 +6,7 @@ import { CATEGORIES, moduleId } from './content/categories.ts'
 export type Db = DatabaseSync
 
 /** The school's first prices, in hundredths. Used once, for a new site. After that staff change them under Books and prices. */
-const FIRST_PRICES = [{ level: 2, amount: 89900, currency: 'PHP' }] as const
+const FIRST_PRICES = [{ level: 1, amount: 89900, currency: 'PHP' }, { level: 2, amount: 89900, currency: 'PHP' }] as const
 
 export function openDb(path: string): Db {
   const db = new DatabaseSync(path)
