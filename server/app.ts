@@ -4,6 +4,7 @@ import { extname, join, normalize, sep } from 'node:path'
 import { checkPassword, endSessions, hashPassword, Limiter, MIN_PASSWORD, sessionUser, startSession, temporaryPassword, type User } from './auth.ts'
 import { openFiles, transaction, type Db } from './db.ts'
 import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
+import { N5_COURSE, N5_PAGE } from './content/n5/index.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
 import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
@@ -29,7 +30,7 @@ const time = (v: unknown, label: string) =>
 const idOf = (s: string) => Number(s)
 
 /** Never includes the answer or the explanation. */
-const publicQuestion = (q: Question) => ({ id: q.id, topic: q.topic, jp: q.jp, en: q.en, options: q.options })
+const publicQuestion = (q: Question) => ({ id: q.id, topic: q.topic, jp: q.jp, en: q.en, options: q.options, ...(q.audio && { audio: q.audio }) })
 
 function moduleInfo(id: string) {
   const parsed = parseModuleId(id)
@@ -272,10 +273,14 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
         answered: (c.db.prepare('SELECT COUNT(*) n FROM answers WHERE user_id = ?').get(c.user.id) as { n: number }).n,
       }
     }],
+    ['GET', /^\/api\/language\/n5$/, 'student', (c) => {
+      const done = doneLessons(c.db, c.user.id)
+      return { ...N5_PAGE, lessons: N5_COURSE.flatMap((step, i) => step.map((l) => ({ id: l.id, title: l.title, summary: `${lessonLabel(l.id)!.group}: ${l.summary}`, done: done.has(l.id), section: `Step ${i + 1}` }))) }
+    }],
     ['GET', /^\/api\/language\/([a-z]+)$/, 'student', (c) => {
       const skill = SKILLS.find((s) => s.id === c.params[0]) ?? fail(404, 'Page not found.')
       const done = doneLessons(c.db, c.user.id)
-      return { ...skill, lessons: lessonsOf(skill.id).map((l) => ({ id: l.id, title: l.title, summary: l.summary, done: done.has(l.id) })) }
+      return { ...skill, lessons: lessonsOf(skill.id).map((l) => ({ id: l.id, title: l.title, summary: l.summary, done: done.has(l.id), section: l.level ? 'JLPT N5' : 'First steps and work' })) }
     }],
     ['GET', /^\/api\/modules\/([a-z0-9-]+)$/, 'student', (c) => {
       const id = c.params[0]
@@ -311,7 +316,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const siblings = lessonsOf(l.group)
       const at = siblings.indexOf(l)
       const sub = c.db.prepare('SELECT body, at, feedback FROM submissions WHERE user_id = ? AND lesson_id = ? ORDER BY id DESC LIMIT 1').get(c.user.id, l.id)
-      return { id: l.id, title: l.title, track: l.track, group: l.group, label: lessonLabel(l.id)!.group, blocks: l.blocks, questions: l.questions.map(publicQuestion), cards: l.cards.length,
+      return { id: l.id, title: l.title, track: l.track, group: l.group, level: l.level ?? null, label: lessonLabel(l.id)!.group, blocks: l.blocks, questions: l.questions.map(publicQuestion), cards: l.cards.length,
         position: at + 1, total: siblings.length, next: siblings[at + 1]?.id ?? null, done: doneLessons(c.db, c.user.id).has(l.id), submission: sub ?? null }
     }],
     ['POST', /^\/api\/lessons\/([\w.-]+)\/done$/, 'student', (c) => {
@@ -418,7 +423,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
 
     ['GET', /^\/api\/staff\/options$/, 'staff', () => ({
       modules: CATEGORIES.flatMap((k) => k.levels.map((l) => moduleInfo(moduleId(l, k.slug)))),
-      lessons: LESSONS.map((l) => ({ id: l.id, title: l.title, group: lessonLabel(l.id)!.group })),
+      lessons: LESSONS.map((l) => ({ id: l.id, title: l.title, group: `${lessonLabel(l.id)!.group}${l.level ? ' (N5)' : ''}` })),
     })],
     ['GET', /^\/api\/staff\/students$/, 'staff', (c) =>
       (c.db.prepare(`SELECT u.*, (SELECT COUNT(*) FROM lessons_done d WHERE d.user_id = u.id) lessons, (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id) active_at

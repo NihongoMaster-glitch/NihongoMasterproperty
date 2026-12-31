@@ -415,3 +415,8 @@ div.certificate-tools { display: flex; flex-wrap: wrap; justify-content: space-b
   .certificate-page { display: block; max-width: none; margin: 0; padding: 0; }
   .certificate { page: certificate; width: 297mm; height: 209.9mm; aspect-ratio: auto; box-shadow: none; break-inside: avoid; }
 }
+
+.n5-card { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.n5-card > div { flex: 1 1 240px; }
+.nx .heard-words { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-2); }
+.heard { margin-bottom: var(--space-4); }

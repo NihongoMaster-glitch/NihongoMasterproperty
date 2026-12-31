@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { plain } from './ui.tsx'
+import { Jp, plain } from './ui.tsx'
 
 const canSpeak = 'speechSynthesis' in window
 
@@ -16,6 +16,32 @@ export function Listen({ text }: { text: string }) {
     speechSynthesis.speak(u)
   }
   return <button type="button" className="listen" data-on={on} onClick={speak} aria-label={`Listen: ${plain(text)}`}><span aria-hidden="true" lang="ja">聞</span></button>
+}
+
+/** Reads the lines one after another. The voice changes a little with each line, because the speaker changes. */
+export function Heard({ lines, open }: { lines: string[]; open: boolean }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => () => { if (canSpeak) speechSynthesis.cancel() }, [])
+  const words = <ul className="heard-words">{lines.map((l, i) => <li key={i} className="nx-jp"><Jp text={l} /></li>)}</ul>
+  const play = () => {
+    speechSynthesis.cancel()
+    setOn(true)
+    lines.forEach((l, i) => {
+      const u = new SpeechSynthesisUtterance(plain(l))
+      u.lang = 'ja-JP'
+      u.rate = 0.85
+      u.pitch = i % 2 ? 0.8 : 1.15
+      if (i === lines.length - 1) u.onend = () => setOn(false)
+      u.onerror = () => setOn(false)
+      speechSynthesis.speak(u)
+    })
+  }
+  return (
+    <div className="nx-stack heard">
+      {canSpeak && <div><button type="button" className="nx-btn nx-btn--outline" onClick={play}>{on ? 'Playing. Press to start again' : 'Play'}</button></div>}
+      {open || !canSpeak ? words : <details><summary>No sound? Show the words</summary>{words}</details>}
+    </div>
+  )
 }
 
 /** Records on the device only. Nothing is uploaded. */

@@ -16,6 +16,8 @@ export interface Question {
   why: string
   /** Built from a word list, so not used in mock exams. */
   generated?: boolean
+  /** Lines the site reads aloud. The student answers from hearing them. */
+  audio?: string[]
 }
 
 export interface Card { id: string; front: string; reading: string; meaning: string; note?: string }
@@ -44,6 +46,7 @@ export interface Lesson {
   blocks: Block[]
   questions: Question[]
   cards: Card[]
+  level?: 'N5'
 }
 
 export interface MockFormat { questions: number; minutes: number; source: string }

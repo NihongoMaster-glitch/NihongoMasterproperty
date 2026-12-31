@@ -1,8 +1,10 @@
 import type { Block, Lesson, Question, SkillId, Word } from './types.ts'
 import { makeLesson, readingQuestions, wordCards, wordQuestions, words, type RawQuestion } from './build.ts'
+import { kanjiRows } from './kanji-rows.ts'
 import { KANA, KANA_GROUP_LABELS } from './kana.ts'
 import { VOCABULARY, VOCAB_CATEGORY_LABELS, type VocabCategory } from './vocabulary.ts'
 import { GRAMMAR_LESSONS } from './grammar.ts'
+import { N5 } from './n5/index.ts'
 
 export const SKILLS: { id: SkillId; kanji: string; en: string; ja: string; about: string }[] = [
   { id: 'kanji', kanji: '漢字', en: 'Kanji', ja: '漢字', about: 'Look, trace, then write from memory.' },
@@ -18,12 +20,6 @@ export const SKILLS: { id: SkillId; kanji: string; en: string; ja: string; about
 
 const L = (skill: SkillId, n: string, l: Parameters<typeof makeLesson>[3]) => makeLesson(`${skill}.${n}`, 'language', skill, l)
 
-// ---- Kanji: char / meaning / on / kun / strokes / words (jp=reading=en, separated by ;)
-const K = (rows: string) => rows.trim().split('\n').map((r) => {
-  const [char, meaning, on, kun, strokes, w] = r.split('/').map((x) => x.trim())
-  return { type: 'kanji' as const, char, meaning, on, kun, strokes: Number(strokes),
-    words: w.split(';').map((x) => { const [jp, reading, en] = x.split('='); return { jp, reading, en } }) }
-})
 const kanjiSets: [string, string, { exam: [string, string]; work: [string, string] }, string][] = [
   ['Safety', 'safety', { exam: ['{安全|あんぜん}のために、{何|なに}をしますか。', 'What do you do for safety? Look for the answer that prevents the danger first.'], work: ['{安全第一|あんぜんだいいち}', 'Safety first. You will see this on signs at building sites and factories.'] }, `
 安 / safe, calm, cheap / アン / やす（い） / 6 / 安全=あんぜん=safety;安い=やすい=cheap
@@ -57,7 +53,7 @@ const kanjiSets: [string, string, { exam: [string, string]; work: [string, strin
 点 / point, dot / テン / － / 9 / 点検=てんけん=inspection, check;点数=てんすう=score`],
 ]
 const kanji = kanjiSets.map(([title, n, b, rows]) => {
-  const items = K(rows)
+  const items = kanjiRows(rows)
   const ws = items.flatMap((k) => k.words)
   return L('kanji', n, {
     title, summary: items.map((k) => k.char).join(' '),
@@ -290,4 +286,7 @@ const memorizing = (['seion', 'dakuten', 'handakuten', 'yoon'] as const).flatMap
     cards: items.map((k) => ({ id: `kana:${k[s]}`, front: k[s], reading: k.romaji, meaning: s === 'hiragana' ? 'Hiragana' : 'Katakana' })) })
 }))
 
-export const LANGUAGE_LESSONS: Lesson[] = [...kanji, ...adjectives, ...verbs, ...vocabulary, ...grammar, ...reading, ...speaking, ...writing, ...memorizing]
+export const LANGUAGE_LESSONS: Lesson[] = [
+  ...kanji, ...N5.kanji, ...adjectives, ...N5.adjectives, ...verbs, ...N5.verbs, ...vocabulary, ...N5.vocabulary, ...grammar, ...N5.grammar,
+  ...reading, ...N5.reading, ...speaking, ...N5.speaking, ...writing, ...N5.writing, ...memorizing,
+]

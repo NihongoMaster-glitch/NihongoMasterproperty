@@ -11,24 +11,34 @@ import { useLoad } from '../useLoad.ts'
 export function LanguageIndex() {
   const { data, error, reload } = useLoad<{ language: SkillProgress[] }>('/dashboard')
   if (!data) return <Loading error={error} retry={reload} />
-  return <><PageHead title="My Language Learning" /><div className="grid-3">{data.language.map((s) => <SkillCard key={s.id} s={s} />)}</div><LessonIndex track="language" title="All language lessons" noun="lesson" groupName="Skill" /></>
+  return <><PageHead title="My Language Learning" />
+    <section className="nx-card n5-card" data-track="language"><Tile text="N5" track="language" /><div><h2>JLPT N5 course</h2><p className="nx-muted">Ten steps with words, kanji, grammar, reading and listening for beginners.</p></div><Link className="nx-btn" to="/language/n5">Open N5 course</Link></section>
+    <div className="grid-3">{data.language.map((s) => <SkillCard key={s.id} s={s} />)}</div><LessonIndex track="language" title="All language lessons" noun="lesson" groupName="Skill" /></>
 }
 
 export function SkillPage() {
   const { skill } = useParams()
-  const { data, error, reload } = useLoad<SkillProgress & { lessons: { id: string; title: string; summary: string; done: boolean }[] }>(`/language/${skill}`)
+  const { data, error, reload } = useLoad<SkillProgress & { lessons: { id: string; title: string; summary: string; done: boolean; section: string }[] }>(`/language/${skill}`)
   if (!data) return <Loading error={error} retry={reload} />
   const nextId = data.lessons.find((l) => !l.done)?.id
+  const sections = [...new Set(data.lessons.map((l) => l.section))]
   return (
     <div data-track="language" className="nx-stack" style={{ gap: 32 }}>
       <div className="nx-row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><Tile text={data.kanji} track="language" /><PageHead title={data.en} ja={data.ja}>{data.about}</PageHead></div>
       <Progress done={data.lessons.filter((l) => l.done).length} total={data.lessons.length} label="Lessons finished" />
-      <section className="nx-card"><ul className="nx-list">
-        {data.lessons.map((l, i) => (
-          <li key={l.id}><span className="nx-muted" style={{ minWidth: 24 }}>{i + 1}</span><div><strong>{l.title}</strong><span className="nx-small nx-muted">{l.summary}</span></div>
-            <div className="nx-row">{l.done && <span className="nx-badge nx-badge--correct">Done</span>}
-              <Link className={`nx-btn${l.id === nextId ? '' : ' nx-btn--outline'}`} to={`/lessons/${l.id}`} aria-label={`${l.done ? 'Study again' : 'Start'}: ${l.title}`}>{l.done ? 'Again' : 'Start'}</Link></div></li>))}
-      </ul></section>
+      {skill === 'n5' && <Notice>The real JLPT N5 has three parts: vocabulary (20 minutes), grammar and reading (40 minutes), and listening (about 30 minutes). You need 80 of 180 points, with at least 38 of 120 for language and reading and 19 of 60 for listening. The JLPT does not publish an official word or kanji list, so this course follows what beginner books usually teach. Check <a href="https://www.jlpt.jp/e/" target="_blank" rel="noreferrer">jlpt.jp</a> for the current rules.</Notice>}
+      {sections.map((name) => {
+        const rows = data.lessons.filter((l) => l.section === name)
+        return (
+          <section key={name} className="nx-card">
+            {sections.length > 1 && <div className="section-head"><h2>{name}</h2><span className="nx-muted">{rows.filter((l) => l.done).length} of {rows.length} finished</span></div>}
+            <ul className="nx-list">{rows.map((l, i) => (
+              <li key={l.id}><span className="nx-muted" style={{ minWidth: 24 }}>{i + 1}</span><div><strong>{l.title}</strong><span className="nx-small nx-muted">{l.summary}</span></div>
+                <div className="nx-row">{l.done && <span className="nx-badge nx-badge--correct">Done</span>}
+                  <Link className={`nx-btn${l.id === nextId ? '' : ' nx-btn--outline'}`} to={`/lessons/${l.id}`} aria-label={`${l.done ? 'Study again' : 'Start'}: ${l.title}`}>{l.done ? 'Again' : 'Start'}</Link></div></li>))}
+            </ul>
+          </section>)
+      })}
     </div>
   )
 }

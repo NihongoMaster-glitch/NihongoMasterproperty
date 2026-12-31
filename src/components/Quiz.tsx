@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { api, message, type Question } from '../api.ts'
+import { Heard } from './speech.tsx'
 import { ErrorText, Jp } from './ui.tsx'
 
 interface Result { correct: boolean; answer: number; why: string }
@@ -8,6 +9,8 @@ export function QuestionCard({ q, choice, onChoose, result, showEnglish = true, 
   q: Question; choice: number | null; onChoose?: (i: number) => void; result?: Pick<Result, 'answer' | 'why'>; showEnglish?: boolean; children?: ReactNode
 }) {
   return (
+    <>
+    {q.audio && <Heard lines={q.audio} open={!onChoose || !!result} />}
     <fieldset className="nx-quiz">
       <legend className="nx-quiz__q"><Jp text={q.jp} />{showEnglish && q.en && <span className="nx-small nx-muted" style={{ display: 'block', fontWeight: 400 }}>{q.en}</span>}</legend>
       <div className="nx-options">
@@ -25,6 +28,7 @@ export function QuestionCard({ q, choice, onChoose, result, showEnglish = true, 
       </div>
       {children}
     </fieldset>
+    </>
   )
 }
 

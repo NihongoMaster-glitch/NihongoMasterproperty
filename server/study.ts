@@ -98,7 +98,7 @@ export function lessonIndex(db: Db, userId: number, track: Track) {
   const mods = enrolledModules(db, userId), done = doneLessons(db, userId), results = lessonResults(db, userId, track)
   const none: LessonResult = { answers: 0, first: null, now: null, trend: [] }
   return LESSONS.filter((l) => l.track === track && (track === 'language' || mods.includes(l.group)))
-    .map((l) => ({ id: l.id, title: l.title, group: l.group, done: done.has(l.id), ...(results.get(l.id) ?? none) }))
+    .map((l) => ({ id: l.id, title: l.title, group: l.group, level: l.level ?? null, done: done.has(l.id), ...(results.get(l.id) ?? none) }))
 }
 
 const REPORT_DAYS = 63

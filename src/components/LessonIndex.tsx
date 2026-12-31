@@ -4,7 +4,7 @@ import type { Track } from '../api.ts'
 import { useLoad } from '../useLoad.ts'
 import { Loading } from './ui.tsx'
 
-interface Row { id: string; title: string; group: string; groupId: string; done: boolean; answers: number; first: number | null; now: number | null; trend: number[] }
+interface Row { id: string; title: string; group: string; groupId: string; level: 'N5' | null; done: boolean; answers: number; first: number | null; now: number | null; trend: number[] }
 type Key = 'title' | 'group' | 'status' | 'answers' | 'first' | 'now' | 'change'
 
 const statusOf = (r: Row) => (r.done ? 'Finished' : r.answers ? 'Started' : 'Not started')
@@ -49,7 +49,7 @@ export function LessonIndex({ track, title, noun, groupName }: { track: Track; t
   const byGroup = groups.length > 1
   const choices = ['All', ...(byGroup ? groups : ['Not started', 'Started', 'Finished'])]
   const words = search.trim().toLowerCase()
-  const shown = data.filter((r) => (pick === 'All' || (byGroup ? r.group : statusOf(r)) === pick) && `${r.title} ${r.group}`.toLowerCase().includes(words))
+  const shown = data.filter((r) => (pick === 'All' || (byGroup ? r.group : statusOf(r)) === pick) && `${r.title} ${r.group} ${r.level ?? ''}`.toLowerCase().includes(words))
   const rows = sort ? sortRows(shown, sort.key, sort.down) : shown
   const columns: [Key, string, boolean][] = [['title', noun === 'unit' ? 'Unit' : 'Lesson', false], ...(byGroup ? [['group', groupName, false] as [Key, string, boolean]] : []), ['status', 'Status', false], ['answers', 'Answers', true], ['first', 'First try (%)', true], ['now', 'Now (%)', true], ['change', 'Change', true]]
   // Text starts from A, numbers start from the highest. A third press returns to lesson order.
@@ -77,7 +77,7 @@ export function LessonIndex({ track, title, noun, groupName }: { track: Track; t
               const change = changeOf(r)
               return (
                 <tr key={r.id}>
-                  <th scope="row"><Link to={`/lessons/${r.id}`}>{r.title}</Link></th>
+                  <th scope="row"><Link to={`/lessons/${r.id}`}>{r.title}</Link>{r.level && <> <span className="nx-badge">{r.level}</span></>}</th>
                   {byGroup && <td>{r.group}</td>}<td>{statusOf(r)}</td>
                   <td className="num">{r.answers}</td><td className="num"><Bar value={r.first} /></td><td className="num"><Bar value={r.now} /></td>
                   <td className="num">{change === null ? <span className="nx-muted">–</span> : <b className={change > 0 ? 'up' : change < 0 ? 'down' : undefined}>{change > 0 ? `+${change}` : change < 0 ? `−${-change}` : '0'}</b>}</td>
