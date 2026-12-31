@@ -11,6 +11,7 @@ import { hashPassword } from '../auth.ts'
 import { CATEGORIES, moduleId } from '../content/categories.ts'
 import { lessonById, LESSONS, MODULES, mockPool, questionById } from '../content/index.ts'
 import { backupDaily, openDb, openFiles, type Db } from '../db.ts'
+import { brevoMailer, type Mail } from '../mail.ts'
 import { PRIVACY_VERSION } from '../privacy.ts'
 import { FILE_MAX } from '../records.ts'
 import { changes, niceMax, weekly } from '../../src/report.ts'
@@ -18,6 +19,8 @@ import { weakTopics } from '../study.ts'
 
 const DAY = 86_400_000
 const files = openFiles(':memory:')
+const mails: Mail[] = []
+let mailFails = false
 let db: Db, server: Server, base: string
 let now = Date.UTC(2027, 0, 4, 9)
 
@@ -61,7 +64,7 @@ before(async () => {
   db.prepare("INSERT INTO users (name, email, password, role, status, created_at) VALUES ('Staff', 'staff@example.com', ?, 'staff', 'active', 0)").run(await hashPassword('staff password 123'))
   const dist = mkdtempSync(join(tmpdir(), 'nexora-'))
   writeFileSync(join(dist, 'index.html'), 'app page')
-  const app = createApp({ db, files, staticDir: dist, clock: () => now })
+  const app = createApp({ db, files, staticDir: dist, clock: () => now, siteUrl: 'https://study.example.com', sendMail: async (m) => { if (mailFails) throw new Error('down'); mails.push(m) } })
   server = createServer((q, s) => void app(q, s)).listen(0, '127.0.0.1')
   await new Promise((r) => server.once('listening', r))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -588,4 +591,52 @@ test('payment details: only students with an account see them, and changing them
   let last = 0
   for (let i = 0; i < 30 && last !== 429; i++) last = (await boss.post(path, { gcash, password: 'guess' })).status
   assert.equal(last, 429)
+})
+
+test('email alerts: staff hear about a receipt once, without student data, and a failed email loses nothing', async () => {
+  const c = client(), book = 'ssw1-agriculture'
+  const { id } = (await c.post('/api/register', form('alert@example.com', { name: 'Private Person' }))).body.user
+  const send = () => fetch(`${base}/api/receipts/${book}?name=mine.pdf`, { method: 'POST', headers: { cookie: c.cookie, 'Content-Type': 'application/octet-stream' }, body: new Uint8Array(PDF) })
+  mails.length = 0
+  db.prepare("INSERT INTO users (name, email, password, role, status, created_at) VALUES ('Left', 'left@example.com', 'x', 'staff', 'suspended', 0)").run()
+  assert.equal((await send()).status, 200)
+  assert.equal((await send()).status, 200)
+  assert.equal(mails.length, 1, 'several files cause one email')
+  assert.ok(mails[0].to.includes('staff@example.com') && !mails[0].to.includes('left@example.com') && !mails[0].to.includes('alert@example.com'))
+  assert.match(mails[0].text, /SSW 1 Agriculture[\s\S]*https:\/\/study\.example\.com/)
+  assert.doesNotMatch(JSON.stringify(mails[0]), /Private|alert@|mine\.pdf|NX-/)
+
+  const [first] = (await staff.get(`/api/staff/students/${id}/records`)).body.documents
+  await staff.post(`/api/staff/students/${id}/receipts/${first.id}`, { refused: true })
+  await send()
+  assert.equal(mails.length, 2, 'a new receipt after a refusal alerts again')
+
+  db.prepare("UPDATE users SET receipt_alerts = 0 WHERE role = 'staff'").run()
+  now += 11 * 60_000
+  assert.equal((await staff.get('/api/staff/alerts')).body.on, false)
+  await staff.post('/api/staff/alerts', { on: true })
+  mailFails = true
+  const file = (await staff.get(`/api/staff/students/${id}/records`)).body.documents[0]
+  await staff.post(`/api/staff/students/${id}/receipts/${file.id}`, { refused: true })
+  assert.equal((await send()).status, 200, 'the receipt is kept when the email fails')
+  assert.equal((await staff.post('/api/staff/alerts/test')).status, 502)
+  mailFails = false
+  assert.equal((await staff.post('/api/staff/alerts/test')).status, 200)
+  assert.deepEqual(mails.at(-1)!.to, ['staff@example.com'])
+  assert.equal((await c.get('/api/staff/alerts')).status, 403)
+})
+
+test('the email service gets the key in a header only, and errors never contain it', async () => {
+  assert.equal(brevoMailer('', 'a@example.com'), null)
+  assert.equal(brevoMailer('key', undefined), null)
+  let seen: { url: string; init: RequestInit } | undefined
+  const answer = (status: number) => (async (url: string, init: RequestInit) => { seen = { url, init }; return new Response('{"code":"unauthorized"}', { status }) }) as unknown as typeof fetch
+  const mail = { to: ['a@example.com', 'b@example.com'], subject: 'S', text: 'T' }
+  await brevoMailer('secret-key', 'school@example.com', answer(201))!(mail)
+  assert.equal(new Headers(seen!.init.headers).get('api-key'), 'secret-key')
+  const body = JSON.parse(String(seen!.init.body))
+  assert.deepEqual(body.to, [{ email: 'a@example.com' }, { email: 'b@example.com' }])
+  assert.deepEqual([body.sender.email, body.subject, body.textContent, body.htmlContent], ['school@example.com', 'S', 'T', '<p>T</p>'])
+  assert.ok(!String(seen!.init.body).includes('secret-key'))
+  await assert.rejects(brevoMailer('secret-key', 'school@example.com', answer(401))!(mail), (e: Error) => /401 unauthorized/.test(e.message) && !e.message.includes('secret-key'))
 })

@@ -92,7 +92,7 @@ CREATE INDEX IF NOT EXISTS exams_user ON exams (user_id);
     for (const p of FIRST_PRICES) for (const c of CATEGORIES) if (c.levels.includes(p.level)) add.run(moduleId(p.level, c.slug), p.amount, p.currency)
   }
   const columns = new Set((db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name))
-  for (const [name, type] of [['privacy_version', 'TEXT'], ['privacy_at', 'INTEGER'], ['deletion_asked_at', 'INTEGER']]) {
+  for (const [name, type] of [['privacy_version', 'TEXT'], ['privacy_at', 'INTEGER'], ['deletion_asked_at', 'INTEGER'], ['receipt_alerts', 'INTEGER NOT NULL DEFAULT 1']]) {
     if (!columns.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${type}`)
   }
   return db

@@ -64,8 +64,24 @@ A change merged on GitHub goes online by itself after its checks pass. The site 
 - Decide how long to keep closed accounts. The site keeps them until staff delete them.
 - Decide who answers deletion requests. They appear at the top of the Students page.
 - Have the exam modules checked by someone who works in each job.
-- Decide who approves accounts and answers password requests. The site does not send email yet.
+- Decide who approves accounts and answers password requests. The site emails staff about new receipts only, once email alerts are set up.
 
 ## Payment details
 
 Before students join, sign in as staff, open **Books and prices** and fill in **Payment details** (GCash, bank or both). Saving needs your staff password. Only students with an account, and staff, can see them. Send a small test payment to check the numbers.
+
+## Email alerts for receipts
+
+Staff can get an email when a student sends a payment receipt. The site works without this. It uses Brevo, whose free plan sends up to 300 emails a day.
+
+1. Make an account at https://www.brevo.com with the school's email. Turn on two-step sign-in.
+2. In Brevo, add the school's email as a sender and confirm it. An address on the school's own domain arrives more reliably than a free address such as Gmail.
+3. Make an API key in Brevo. Treat it like a password: never send it by chat or email.
+4. In Render, open **Environment** and add:
+   - `BREVO_API_KEY`: the key
+   - `ALERT_FROM`: the sender email from step 2
+   - `SITE_URL`: only if you use the school's own address, for example `https://study.yourschool.com`
+5. In Brevo, open **Settings**, **Security**, **Authorized IPs** and turn off blocking for API keys. Otherwise Brevo can start blocking the site after about 30 days, because the site's network address can change.
+6. Sign in to the site as staff, open **My Account** (your name at the top) and choose **Send a test email**.
+
+Every active staff account gets the emails until it turns them off in **My Account**. An email names the book only, never the student. One student causes at most one email in 10 minutes, unless staff refuse the receipt. The site sends at most 30 alerts an hour, so on a busy day also check the Students page.

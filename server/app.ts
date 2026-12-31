@@ -7,7 +7,8 @@ import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
 import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
-import { documentsOf, examsOf, openReceipts, paidItems, profileOf, purchasesOf, readPayDetails, recordRoutes, savePayDetails } from './records.ts'
+import type { SendMail } from './mail.ts'
+import { documentsOf, examsOf, openReceipts, paidItems, profileOf, purchasesOf, readPayDetails, recordRoutes, savePayDetails, type ReceiptEvents } from './records.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
 import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics, lessonIndex, reportAnswers } from './study.ts'
@@ -148,7 +149,7 @@ function personalData(db: Db, files: Db, id: number) {
 const limits = () => ({ login: new Limiter(8, 15 * 60_000), loginIp: new Limiter(60, 15 * 60_000), register: new Limiter(60, 60 * 60_000) })
 type Limits = ReturnType<typeof limits>
 
-function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, school: School, files: Db): Route[] {
+function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, school: School, files: Db, alerts: Alerts): Route[] {
   const setCookie = (res: ServerResponse, value: string, clear = false) =>
     res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}${clear ? '; Max-Age=0' : ''}`)
   const me = (u: User) => ({ id: u.id, name: u.name, email: u.email, role: u.role, status: u.status, furigana: !!u.furigana, mustChange: !!u.must_change,
@@ -223,6 +224,20 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       if (!(await checkPassword(String(c.body.password ?? '').slice(0, 200), row.password))) { limit.login.add(key, c.now); fail(400, 'Your password is not right. Nothing is changed.') }
       limit.login.clear(key)
       savePayDetails(c.db, rows, c.user.name, c.now)
+      return { ok: true }
+    }],
+
+    ['GET', /^\/api\/staff\/alerts$/, 'staff', (c) => ({ ready: !!alerts.send, on: !!(c.db.prepare('SELECT receipt_alerts a FROM users WHERE id = ?').get(c.user.id) as { a: number }).a })],
+    ['POST', /^\/api\/staff\/alerts$/, 'staff', (c) => { c.db.prepare('UPDATE users SET receipt_alerts = ? WHERE id = ?').run(c.body.on ? 1 : 0, c.user.id); return { ok: true } }],
+    ['POST', /^\/api\/staff\/alerts\/test$/, 'staff', async (c) => {
+      if (!alerts.send) return fail(400, 'Email is not set up yet.')
+      const key = `mail:${c.user.id}`
+      if (limit.login.blocked(key, c.now)) fail(429, 'Too many test emails. Wait 15 minutes, then try again.')
+      limit.login.add(key, c.now)
+      try { await alerts.send({ to: [c.user.email], subject: 'Test email from Nexora Academy', text: 'Email alerts work. You get an email like this when a student sends a payment receipt.\n' }) } catch (e) {
+        console.error('Test email was not sent:', e instanceof Error ? e.message : e)
+        fail(502, 'The email service did not accept the email. Check the email settings in HOSTING.md.')
+      }
       return { ok: true }
     }],
 
@@ -461,7 +476,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const r = c.db.prepare('UPDATE submissions SET feedback = ?, feedback_at = ? WHERE id = ?').run(text(c.body.feedback, 'Your feedback', 2000), c.now, idOf(c.params[0]))
       return r.changes ? { ok: true } : fail(404, 'Writing not found.')
     }],
-    ...recordRoutes(files, student),
+    ...recordRoutes(files, student, receiptEvents(alerts)),
   ]
 }
 
@@ -492,10 +507,33 @@ async function readBody(req: IncomingMessage) {
 }
 
 export interface School { legalName?: string; privacyContact?: string }
-export interface AppOptions { db: Db; files?: Db; school?: School; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
+interface Alerts { send: SendMail | null; siteUrl: string }
 
-export function createApp({ db, files = openFiles(':memory:'), staticDir, secure = false, ipHeader, school = {}, clock = Date.now }: AppOptions) {
-  const table = routes(limits(), secure, hashPassword(temporaryPassword()), school, files)
+/** Tells staff that a receipt is waiting. The email names the book only, so student data stays on the site. */
+function receiptEvents({ send, siteUrl }: Alerts): ReceiptEvents {
+  // A student who sends several files causes one email, and nobody can flood the staff mailbox.
+  const perStudent = new Limiter(1, 10 * 60_000), inAll = new Limiter(30, 60 * 60_000)
+  return {
+    sent(c, moduleId) {
+      const key = String(c.user.id)
+      if (!send || perStudent.blocked(key, c.now) || inAll.blocked('all', c.now)) return
+      const to = (c.db.prepare("SELECT email FROM users WHERE role = 'staff' AND status = 'active' AND receipt_alerts = 1").all() as { email: string }[]).map((u) => u.email)
+      if (!to.length) return
+      perStudent.add(key, c.now)
+      inAll.add('all', c.now)
+      const m = moduleInfo(moduleId)!
+      // The student never waits for the email, and a failed email never loses the receipt.
+      send({ to, subject: 'A student sent a payment receipt', text: `A student sent a payment receipt for SSW ${m.level} ${m.name}.\n\nThe student was told to wait 3 to 5 minutes.\n\n1. Sign in as staff and open Students.\n2. Check that the money is in your GCash or bank account.\n3. Choose Record payment.\n${siteUrl ? `\n${siteUrl}\n` : ''}\nTo stop these emails, open My Account on the staff site.\n` })
+        .catch((e) => console.error('Receipt alert was not sent:', e instanceof Error ? e.message : e))
+    },
+    refused: (studentId) => perStudent.clear(String(studentId)),
+  }
+}
+
+export interface AppOptions { sendMail?: SendMail | null; siteUrl?: string; db: Db; files?: Db; school?: School; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
+
+export function createApp({ db, files = openFiles(':memory:'), staticDir, secure = false, ipHeader, school = {}, sendMail = null, siteUrl = '', clock = Date.now }: AppOptions) {
+  const table = routes(limits(), secure, hashPassword(temporaryPassword()), school, files, { send: sendMail, siteUrl })
   // After an older backup is restored, a student number can be used again. Files without their student go first.
   const known = new Set((db.prepare('SELECT id FROM users').all() as { id: number }[]).map((u) => u.id))
   for (const { id } of files.prepare('SELECT DISTINCT user_id id FROM documents').all() as { id: number }[]) if (!known.has(id)) files.prepare('DELETE FROM documents WHERE user_id = ?').run(id)

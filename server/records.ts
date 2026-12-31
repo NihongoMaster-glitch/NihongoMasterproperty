@@ -145,7 +145,8 @@ function saveFile(c: Ctx, files: Db, kind: string, moduleId: string | null = nul
   files.prepare('INSERT INTO documents (user_id, name, kind, type, size, body, at, module_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(c.user.id, name, kind, type, c.file.length, c.file, c.now, moduleId)
 }
 
-export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: number }): Route[] {
+export interface ReceiptEvents { sent: (c: Ctx, moduleId: string) => void; refused: (studentId: number) => void }
+export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: number }, events: ReceiptEvents): Route[] {
   const ok = { ok: true }
   return [
     ['GET', /^\/api\/books\/([a-z0-9-]+)$/, 'public', (c) => bookView(c.db, c.params[0])],
@@ -196,6 +197,7 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
       if (enrolledModules(c.db, c.user.id).includes(id)) fail(400, 'This book is already open for you.')
       if (receiptsOf(files, c.user.id).filter((f) => f.moduleId === id && f.state === 'sent').length >= RECEIPTS_PER_BOOK) fail(400, 'Staff already have your receipts for this book. Please wait while they check.')
       saveFile(c, files, RECEIPT, id)
+      events.sent(c, id)
       return ok
     }, FILE_MAX],
     // Once the book is open, the receipt stays with the payment record.
@@ -207,7 +209,9 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
     }],
     ['POST', /^\/api\/staff\/students\/(\d+)\/receipts\/(\d+)$/, 'staff', (c) => {
       const r = files.prepare("UPDATE documents SET state = ? WHERE id = ? AND user_id = ? AND kind = ? AND state <> 'used'").run(c.body.refused ? 'refused' : 'sent', Number(c.params[1]), student(c, c.params[0]).id, RECEIPT)
-      return r.changes ? ok : fail(404, 'This receipt was not found.')
+      if (!r.changes) fail(404, 'This receipt was not found.')
+      if (c.body.refused) events.refused(Number(c.params[0]))
+      return ok
     }],
 
     ['GET', /^\/api\/purchases$/, 'student', (c) => purchasesOf(c.db, c.user.id)],
