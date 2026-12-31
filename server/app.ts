@@ -4,6 +4,7 @@ import { extname, join, normalize, sep } from 'node:path'
 import { checkPassword, endSessions, hashPassword, Limiter, MIN_PASSWORD, sessionUser, startSession, temporaryPassword, type User } from './auth.ts'
 import { openFiles, transaction, type Db } from './db.ts'
 import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
+import { N4_COURSE, N4_PAGE } from './content/n4/index.ts'
 import { N5_COURSE, N5_PAGE } from './content/n5/index.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
 import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
@@ -276,14 +277,15 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
         answered: (c.db.prepare('SELECT COUNT(*) n FROM answers WHERE user_id = ?').get(c.user.id) as { n: number }).n,
       }
     }],
-    ['GET', /^\/api\/language\/n5$/, 'student', (c) => {
+    ['GET', /^\/api\/language\/(n[45])$/, 'student', (c) => {
+      const [page, course] = c.params[0] === 'n5' ? [N5_PAGE, N5_COURSE] : [N4_PAGE, N4_COURSE]
       const done = doneLessons(c.db, c.user.id)
-      return { ...N5_PAGE, lessons: N5_COURSE.flatMap((step, i) => step.map((l) => ({ id: l.id, title: l.title, summary: `${lessonLabel(l.id)!.group}: ${l.summary}`, done: done.has(l.id), section: `Step ${i + 1}` }))) }
+      return { ...page, lessons: course.flatMap((step, i) => step.map((l) => ({ id: l.id, title: l.title, summary: `${lessonLabel(l.id)!.group}: ${l.summary}`, done: done.has(l.id), section: `Step ${i + 1}` }))) }
     }],
     ['GET', /^\/api\/language\/([a-z]+)$/, 'student', (c) => {
       const skill = SKILLS.find((s) => s.id === c.params[0]) ?? fail(404, 'Page not found.')
       const done = doneLessons(c.db, c.user.id)
-      return { ...skill, lessons: lessonsOf(skill.id).map((l) => ({ id: l.id, title: l.title, summary: l.summary, done: done.has(l.id), section: l.level ? 'JLPT N5' : 'First steps and work' })) }
+      return { ...skill, lessons: lessonsOf(skill.id).map((l) => ({ id: l.id, title: l.title, summary: l.summary, done: done.has(l.id), section: l.level ? `JLPT ${l.level}` : 'First steps and work' })) }
     }],
     ['GET', /^\/api\/modules\/([a-z0-9-]+)$/, 'student', (c) => {
       const id = c.params[0]
@@ -426,7 +428,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
 
     ['GET', /^\/api\/staff\/options$/, 'staff', () => ({
       modules: CATEGORIES.flatMap((k) => k.levels.map((l) => moduleInfo(moduleId(l, k.slug)))),
-      lessons: LESSONS.map((l) => ({ id: l.id, title: l.title, group: `${lessonLabel(l.id)!.group}${l.level ? ' (N5)' : ''}` })),
+      lessons: LESSONS.map((l) => ({ id: l.id, title: l.title, group: `${lessonLabel(l.id)!.group}${l.level ? ` (${l.level})` : ''}` })),
     })],
     ['GET', /^\/api\/staff\/students$/, 'staff', (c) =>
       (c.db.prepare(`SELECT u.*, (SELECT COUNT(*) FROM lessons_done d WHERE d.user_id = u.id) lessons, (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id) active_at

@@ -1,6 +1,4 @@
-// Questions: [japanese, english, options, why]. Options are separated by " / ", with the right one first. "jp = en" adds English.
-export type Q = [jp: string, en: string, options: string, why: string]
-export interface Pattern { id: string; title: string; summary: string; topic: string; text: string; examples: [jp: string, en: string][]; questions: Q[] }
+import type { Pattern } from '../course.ts'
 
 const P = 'N5 particles', S = 'N5 sentences', V = 'N5 verb forms', A = 'N5 comparing and describing'
 

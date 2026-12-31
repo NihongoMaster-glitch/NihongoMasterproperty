@@ -4,6 +4,7 @@ import { kanjiRows } from './kanji-rows.ts'
 import { KANA, KANA_GROUP_LABELS } from './kana.ts'
 import { VOCABULARY, VOCAB_CATEGORY_LABELS, type VocabCategory } from './vocabulary.ts'
 import { GRAMMAR_LESSONS } from './grammar.ts'
+import { N4 } from './n4/index.ts'
 import { N5 } from './n5/index.ts'
 
 export const SKILLS: { id: SkillId; kanji: string; en: string; ja: string; about: string }[] = [
@@ -287,6 +288,6 @@ const memorizing = (['seion', 'dakuten', 'handakuten', 'yoon'] as const).flatMap
 }))
 
 export const LANGUAGE_LESSONS: Lesson[] = [
-  ...kanji, ...N5.kanji, ...adjectives, ...N5.adjectives, ...verbs, ...N5.verbs, ...vocabulary, ...N5.vocabulary, ...grammar, ...N5.grammar,
-  ...reading, ...N5.reading, ...speaking, ...N5.speaking, ...writing, ...N5.writing, ...memorizing,
+  ...kanji, ...N5.kanji, ...N4.kanji, ...adjectives, ...N5.adjectives, ...N4.adjectives, ...verbs, ...N5.verbs, ...N4.verbs, ...vocabulary, ...N5.vocabulary, ...N4.vocabulary, ...grammar, ...N5.grammar, ...N4.grammar,
+  ...reading, ...N5.reading, ...N4.reading, ...speaking, ...N5.speaking, ...N4.speaking, ...writing, ...N5.writing, ...N4.writing, ...memorizing,
 ]

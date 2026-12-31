@@ -9,6 +9,7 @@ import { after, before, test } from 'node:test'
 import { createApp } from '../app.ts'
 import { hashPassword } from '../auth.ts'
 import { CATEGORIES, moduleId } from '../content/categories.ts'
+import { N4_COURSE } from '../content/n4/index.ts'
 import { N5_COURSE } from '../content/n5/index.ts'
 import { N5_TESTS, points } from '../content/n5/tests.ts'
 import { lessonById, LESSONS, MODULES, mockPool, moduleById, questionById } from '../content/index.ts'
@@ -93,24 +94,27 @@ test('content: SSW 1 Japanese has a reading for every kanji', () => {
   }
 })
 
-test('content: the N5 course is complete, readable and in steps', async () => {
+for (const [level, course, heardId, kanjiId] of [['N5', N5_COURSE, 'listen-numbers', 'numbers-1'], ['N4', N4_COURSE, 'listen-tasks', 'seasons']] as const) test(`content: the ${level} course is complete, readable and in steps`, async () => {
+  const key = level.toLowerCase()
   const bare = (s: string) => /[一-龥々]/.test(s.replace(/\{[^|}]+\|[ぁ-んー]+\}/g, ''))
-  const n5 = LESSONS.filter((l) => l.level === 'N5')
-  assert.deepEqual(N5_COURSE.flat().map((l) => l.id).sort(), n5.map((l) => l.id).sort(), 'every lesson is in one step')
-  for (const step of N5_COURSE) assert.ok(step.length >= 5)
-  for (const l of n5) {
+  const lessons = LESSONS.filter((l) => l.level === level)
+  assert.deepEqual(course.flat().map((l) => l.id).sort(), lessons.map((l) => l.id).sort(), 'every lesson is in one step')
+  for (const step of course) assert.ok(step.length >= 5)
+  for (const l of lessons) {
+    assert.ok(!l.title.includes('{'), l.title)
     const lines = l.blocks.flatMap((b) => b.type === 'passage' ? b.jp : b.type === 'examples' || b.type === 'speak' ? b.lines.map((x) => x.jp) : [])
     for (const s of lines) assert.ok(!bare(s), `${l.id}: ${s}`)
     for (const q of l.questions.filter((x) => !x.generated)) for (const s of [q.jp, ...q.options.map((o) => o.jp), ...(q.audio ?? [])]) assert.ok(!bare(s), `${q.id}: ${s}`)
+    for (const q of l.questions) assert.equal(new Set(q.options.map((o) => o.jp)).size, l.questions.length < 4 && q.generated ? q.options.length : 4, q.id)
   }
-  const c = await newStudent('n5@example.com')
-  const page = (await c.get('/api/language/n5')).body
-  assert.equal(page.lessons.length, n5.length)
+  const c = await newStudent(`${key}@example.com`)
+  const page = (await c.get(`/api/language/${key}`)).body
+  assert.equal(page.lessons.length, lessons.length)
   assert.equal(page.lessons[0].section, 'Step 1')
-  const heard = (await c.get('/api/lessons/speaking.n5-listen-numbers')).body.questions[0]
+  const heard = (await c.get(`/api/lessons/speaking.${key}-${heardId}`)).body.questions[0]
   assert.ok(heard.audio.length && !('answer' in heard) && !('why' in heard))
-  assert.ok((await finishLesson(c, 'kanji.n5-numbers-1')).body.cardsAdded > 0)
-  assert.equal((await c.get('/api/language/n5')).body.lessons[0].done, true)
+  assert.ok((await finishLesson(c, `kanji.${key}-${kanjiId}`)).body.cardsAdded > 0)
+  assert.equal((await c.get(`/api/language/${key}`)).body.lessons[0].done, true)
 })
 
 test('content: the N5 practice tests are complete, new and readable', () => {
@@ -440,7 +444,7 @@ test('lesson index: first try, latest try and only the student\'s own modules', 
   assert.equal(answers, 2 * lessonById.get('ssw1-agriculture.1')!.questions.length)
   assert.deepEqual(row, { id: 'ssw1-agriculture.1', title: 'Know your exam', done: true, first: 0, now: 100, trend: [0, 100], group: 'SSW 1 Agriculture', groupId: 'ssw1-agriculture', level: null })
   const language = (await c.get('/api/index/language')).body
-  assert.equal(language.length, 141)
+  assert.equal(language.length, 239)
   assert.ok(language.every((r: { answers: number; now: null }) => r.answers === 0 && r.now === null))
 })
 

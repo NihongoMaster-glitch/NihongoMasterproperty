@@ -11,7 +11,7 @@ import { useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 
 interface LessonData {
-  id: string; title: string; track: Track; group: string; label: string; level: 'N5' | null; blocks: Block[]; questions: Question[]; cards: number
+  id: string; title: string; track: Track; group: string; label: string; level: 'N5' | 'N4' | null; blocks: Block[]; questions: Question[]; cards: number
   position: number; total: number; next: string | null; done: boolean; submission: { body: string; at: number; feedback: string | null } | null
 }
 
@@ -123,7 +123,7 @@ function LessonView({ id }: { id: string }) {
             <p>{finished.cardsAdded > 0 ? `${plural(finished.cardsAdded, 'card')} added to My Daily Review.` : 'Your progress is saved.'}</p>
             <div className="nx-row">
               {data.next && <Link className="nx-btn" to={`/lessons/${data.next}`}>Next {data.track === 'skills' ? 'unit' : 'lesson'}</Link>}
-              {data.level && <Link className="nx-btn nx-btn--outline" to="/language/n5">N5 course</Link>}
+              {data.level && <Link className="nx-btn nx-btn--outline" to={`/language/${data.level.toLowerCase()}`}>{data.level} course</Link>}
               <Link className="nx-btn nx-btn--outline" to={back}>Back to {data.label}</Link>
               {right !== undefined && right < total && <button className="nx-btn nx-btn--quiet" onClick={() => { setRight(undefined); setFinished(undefined); setRound(round + 1) }}>Try the questions again</button>}
             </div>

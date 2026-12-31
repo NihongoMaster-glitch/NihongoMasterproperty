@@ -1,4 +1,4 @@
-import type { Q } from './grammar.ts'
+import type { Q } from '../course.ts'
 
 // Two practice papers, written for this site. No question is copied from a real test or from the lessons.
 // Questions: [japanese, english, options, why], the right option first. [漢字] is the underlined word and has no reading on purpose.

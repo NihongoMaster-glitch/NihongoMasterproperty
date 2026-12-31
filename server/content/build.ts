@@ -88,7 +88,7 @@ interface LessonInput {
 
 export function makeLesson(id: string, track: Track, group: string, l: LessonInput): Lesson {
   return {
-    id, track, group, title: l.title, summary: l.summary, blocks: l.blocks, cards: l.cards ?? [],
+    id, track, group, title: plain(l.title), summary: l.summary, blocks: l.blocks, cards: l.cards ?? [],
     questions: [...(l.questions ?? []).map((q, i) => makeQuestion(`${id}.q${i}`, q)), ...(l.extra ?? [])],
   }
 }

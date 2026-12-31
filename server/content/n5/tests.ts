@@ -1,6 +1,5 @@
 import type { Question } from '../types.ts'
-import { ask } from './ask.ts'
-import type { Q } from './grammar.ts'
+import { ask, type Q } from '../course.ts'
 import { PAPERS, type Paper } from './test-papers.ts'
 
 export interface TestQuestion extends Question {

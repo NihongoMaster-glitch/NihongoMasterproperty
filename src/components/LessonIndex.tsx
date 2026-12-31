@@ -4,7 +4,7 @@ import type { Track } from '../api.ts'
 import { useLoad } from '../useLoad.ts'
 import { Loading } from './ui.tsx'
 
-interface Row { id: string; title: string; group: string; groupId: string; level: 'N5' | null; done: boolean; answers: number; first: number | null; now: number | null; trend: number[] }
+interface Row { id: string; title: string; group: string; groupId: string; level: 'N5' | 'N4' | null; done: boolean; answers: number; first: number | null; now: number | null; trend: number[] }
 type Key = 'title' | 'group' | 'status' | 'answers' | 'first' | 'now' | 'change'
 
 const statusOf = (r: Row) => (r.done ? 'Finished' : r.answers ? 'Started' : 'Not started')

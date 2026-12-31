@@ -1,8 +1,4 @@
-import type { Q } from './grammar.ts'
-
-export interface Passage { id: string; title: string; summary: string; jp: string[]; en: string; questions: Q[] }
-export interface Heard { audio: string[]; q: Q }
-export interface Dialogue { id: string; title: string; summary: string; tip: string; lines: [who: string, jp: string, en: string][] }
+import type { Dialogue, HeardLesson, Passage, WritingTask } from '../course.ts'
 
 export const N5_READING: Passage[] = [
   { id: 'my-day', title: 'My day', summary: 'A short diary',
@@ -50,7 +46,7 @@ export const N5_READING: Passage[] = [
 ]
 
 // Listening. The site reads each line aloud with the device voice. The speaker changes with every line.
-export const N5_LISTENING: { id: string; title: string; summary: string; items: Heard[] }[] = [
+export const N5_LISTENING: HeardLesson[] = [
   { id: 'listen-numbers', title: 'Listening: numbers, times and prices', summary: 'Catch the number', items: [
     { audio: ['すみません。このシャツはいくらですか。', '{三千八百円|さんぜんはっぴゃくえん}です。'], q: ['シャツはいくらですか。', 'How much is the shirt?', '3,800{円|えん} / 3,100{円|えん} / 1,800{円|えん} / 3,600{円|えん}', 'You hear 三千八百円, 3,800 yen.'] },
     { audio: ['{会議|かいぎ}は{何時|なんじ}からですか。', '{二時半|にじはん}からです。'], q: ['{会議|かいぎ}は{何時|なんじ}からですか。', 'What time does the meeting start?', '2:30 / 2:00 / 1:30 / 12:30', 'You hear 二時半, half past two.'] },
@@ -85,7 +81,7 @@ export const N5_SPEAKING: Dialogue[] = [
     ['Doctor', 'どうしましたか。', 'What is the matter?'], ['You', '{昨日|きのう}から{頭|あたま}が{痛|いた}いです。', 'My head has hurt since yesterday.'], ['Doctor', '{熱|ねつ}はありますか。', 'Do you have a fever?'], ['You', 'はい、{少|すこ}しあります。', 'Yes, a little.'], ['Doctor', '{薬|くすり}を{出|だ}します。{今日|きょう}はゆっくり{休|やす}んでください。', 'I will give you medicine. Please rest well today.'], ['You', 'わかりました。ありがとうございました。', 'I understand. Thank you very much.']] },
 ]
 
-export const N5_WRITING: { id: string; title: string; text: string; prompt: string; jp: string; en: string }[] = [
+export const N5_WRITING: WritingTask[] = [
   { id: 'my-family', title: 'My family', text: 'Write four or five sentences about your family. Say how many people there are, who they are, and what they do. Use います, の and です.', prompt: 'Write about your family in Japanese.',
     jp: '{私|わたし}の{家族|かぞく}は{五人|ごにん}です。{父|ちち}と{母|はは}と{姉|あね}と{弟|おとうと}がいます。{父|ちち}は{会社員|かいしゃいん}です。{姉|あね}は{料理|りょうり}が{上手|じょうず}です。{弟|おとうと}は{学生|がくせい}です。', en: 'There are five people in my family. I have a father, a mother, an older sister and a younger brother. My father is a company employee. My older sister is good at cooking. My younger brother is a student.' },
   { id: 'last-weekend', title: 'Last weekend', text: 'Write four or five sentences about last weekend. Say where you went, who you were with, and how it was. Use ました, でした and かったです.', prompt: 'Write about last weekend in Japanese.',
