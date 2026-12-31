@@ -1,5 +1,5 @@
 import type { Question } from './types.ts'
-import { ask, type Level, type Q } from './course.ts'
+import { ask, type TestLevel, type Q } from './course.ts'
 import { N3_PAPERS, type N3Topic } from './n3/test-papers.ts'
 import { N4_PAPERS, type N4Topic } from './n4/test-papers.ts'
 import { N5_PAPERS, type N5Topic } from './n5/test-papers.ts'
@@ -28,7 +28,7 @@ export interface PracticeTest { parts: Part[]; byId: Map<string, TestQuestion> }
 
 type Minutes = [vocabulary: number, reading: number, listening: number]
 
-function build<T extends string>(level: Level, minutes: Minutes, topics: Record<T, string>, p: Paper<T>, n: number): PracticeTest {
+function build<T extends string>(level: TestLevel, minutes: Minutes, topics: Record<T, string>, p: Paper<T>, n: number): PracticeTest {
   const q = (kind: string, i: number, topic: string, raw: Q, task: string, more: Partial<TestQuestion> = {}): TestQuestion =>
     ({ ...ask(`${level.toLowerCase()}-test-${n}.${kind}${i}`, topic, raw), task, ...more })
   const plainList = (kind: string, topic: string, items: Q[], task: string) => items.map((x, i) => q(kind, i, topic, x, task))
@@ -74,14 +74,14 @@ const THREE: Section[] = [
   { name: 'Reading', of: 60, need: 19, has: isReading }, LISTENING]
 
 /** Minutes and sections follow the test guide on jlpt.jp, and `pass` is the pass mark out of 180. */
-export const JLPT_TESTS: Record<Level, { pass: number; sections: Section[]; papers: PracticeTest[] }> = {
+export const JLPT_TESTS: Record<TestLevel, { pass: number; sections: Section[]; papers: PracticeTest[] }> = {
   N5: { pass: 80, sections: TWO, papers: N5_PAPERS.map((p, i) => build('N5', [20, 40, 30], { P: 'N5 particles', S: 'N5 sentences', V: 'N5 verb forms', A: 'N5 comparing and describing' } satisfies Record<N5Topic, string>, p, i + 1)) },
   N4: { pass: 90, sections: TWO, papers: N4_PAPERS.map((p, i) => build('N4', [25, 55, 35], { V: 'N4 verb forms', S: 'N4 sentences', C: 'N4 conditions and reasons', G: 'N4 giving and respect', R: 'N4 guessing and reporting' } satisfies Record<N4Topic, string>, p, i + 1)) },
   N3: { pass: 95, sections: THREE, papers: N3_PAPERS.map((p, i) => build('N3', [30, 70, 40], { S: 'N3 sentences', T: 'N3 time and change', C: 'N3 reasons and conditions', O: 'N3 opinions and emphasis', P: 'N3 polite speech' } satisfies Record<N3Topic, string>, p, i + 1)) },
 }
 
 /** Points in the shape of the real test. Each right answer in a section counts the same here. */
-export function score(level: Level, paper: PracticeTest, answers: Record<string, number>) {
+export function score(level: TestLevel, paper: PracticeTest, answers: Record<string, number>) {
   const { pass } = JLPT_TESTS[level]
   const sections = JLPT_TESTS[level].sections.map(({ name, of, need, has }) => {
     const qs = paper.parts.flatMap((p, i) => p.questions.filter((q) => has(q, i)))

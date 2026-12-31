@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, message, type Level, type ModuleProgress, type SkillProgress } from '../api.ts'
+import { api, message, type TestLevel, type ModuleProgress, type SkillProgress } from '../api.ts'
 import { ModuleCard, SkillCard } from '../components/cards.tsx'
 import { LessonIndex } from '../components/LessonIndex.tsx'
 import { ErrorText, LevelBadge, Loading, Notice, PageHead, Progress, Tile } from '../components/ui.tsx'
@@ -13,19 +13,23 @@ const COURSES = [
   ['N5', 'Ten steps with words, kanji, grammar, reading and listening for beginners.'],
   ['N4', 'Ten steps for after N5: new verb forms, longer texts and polite speech.'],
   ['N3', 'Ten steps for after N4: 365 more kanji, longer texts and natural speech.'],
+  ['N2', 'Ten steps for after N3: 366 more kanji, news words and formal speech.'],
 ]
+const TESTS: TestLevel[] = ['N5', 'N4', 'N3']
 const FIRST = (level: string) => `This course uses the words and grammar of the ${level} course, so finish ${level} first if you can.`
+const THREE = 'at least 19 of 60 each for language, reading and listening'
 const TWO = 'at least 38 of 120 for language and reading and 19 of 60 for listening'
-/** From the test guide and pass marks on jlpt.jp. */
-const JLPT: Record<string, { minutes: [number, number, number]; pass: number; least: string; first?: string }> = {
+/** Minutes for each part, two parts in N2 and three below it. From the test guide and pass marks on jlpt.jp. */
+const JLPT: Record<string, { minutes: number[]; pass: number; least: string; first?: string }> = {
   n5: { minutes: [20, 40, 30], pass: 80, least: TWO },
   n4: { minutes: [25, 55, 35], pass: 90, least: TWO, first: FIRST('N5') },
-  n3: { minutes: [30, 70, 40], pass: 95, least: 'at least 19 of 60 each for language, reading and listening', first: FIRST('N4') },
+  n3: { minutes: [30, 70, 40], pass: 95, least: THREE, first: FIRST('N4') },
+  n2: { minutes: [105, 50], pass: 90, least: THREE, first: FIRST('N3') },
 }
 
 function JlptNotice({ level }: { level: string }) {
-  const { minutes: [words, reading, listening], pass, least, first } = JLPT[level]
-  return <Notice>{first && `${first} `}The real JLPT {level.toUpperCase()} has three parts: vocabulary ({words} minutes), grammar and reading ({reading} minutes), and listening ({listening} minutes). You need {pass} of 180 points, with {least}. The JLPT does not publish an official word or kanji list, so this course follows what books for this level usually teach. Check <a href="https://www.jlpt.jp/e/" target="_blank" rel="noreferrer">jlpt.jp</a> for the current rules.</Notice>
+  const { minutes, pass, least, first } = JLPT[level]
+  return <Notice>{first && `${first} `}The real JLPT {level.toUpperCase()} has {minutes.length === 2 ? `two parts: vocabulary, grammar and reading together (${minutes[0]} minutes)` : `three parts: vocabulary (${minutes[0]} minutes), grammar and reading (${minutes[1]} minutes)`}, and listening ({minutes.at(-1)} minutes). You need {pass} of 180 points, with {least}. The JLPT does not publish an official word or kanji list, so this course follows what books for this level usually teach. Check <a href="https://www.jlpt.jp/e/" target="_blank" rel="noreferrer">jlpt.jp</a> for the current rules.</Notice>
 }
 
 export function LanguageIndex() {
@@ -49,7 +53,7 @@ export function SkillPage() {
       <div className="nx-row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><Tile text={data.kanji} track="language" /><PageHead title={data.en} ja={data.ja}>{data.about}</PageHead></div>
       <Progress done={data.lessons.filter((l) => l.done).length} total={data.lessons.length} label="Lessons finished" />
       {skill && skill in JLPT && <JlptNotice level={skill} />}
-      {COURSES.some(([l]) => l.toLowerCase() === skill) && <JlptTests key={skill} level={skill!.toUpperCase() as Level} />}
+      {TESTS.filter((l) => l.toLowerCase() === skill).map((l) => <JlptTests key={l} level={l} />)}
       {sections.map((name) => {
         const rows = data.lessons.filter((l) => l.section === name)
         return (

@@ -1,10 +1,10 @@
-import type { Level } from './content/course.ts'
+import type { TestLevel } from './content/course.ts'
 import { JLPT_TESTS, score, type TestQuestion } from './content/jlpt-test.ts'
 import { transaction, type Db } from './db.ts'
 import { fail, type Ctx, type Route } from './http.ts'
 
 /** A test has three timed parts. `ends_at` is empty before a part starts, so a student can rest between parts. */
-interface Row { id: number; user_id: number; level: Level; paper: number; part: number; ends_at: number | null; answers: string; started_at: number; submitted_at: number | null; rights: string | null }
+interface Row { id: number; user_id: number; level: TestLevel; paper: number; part: number; ends_at: number | null; answers: string; started_at: number; submitted_at: number | null; rights: string | null }
 
 const ANOTHER = 'Finish the test you started first.'
 const paperOf = (row: Row) => JLPT_TESTS[row.level].papers[row.paper - 1]
@@ -62,16 +62,16 @@ function view(c: Ctx, row: Row) {
 const samePart = (c: Ctx, row: Row) => c.body.part === row.part && row.submitted_at === null
 
 /** One unfinished test at a time for each level. */
-const openTest = (c: Ctx, level: Level) =>
+const openTest = (c: Ctx, level: TestLevel) =>
   c.db.prepare('SELECT id, paper FROM jlpt_tests WHERE user_id = ? AND level = ? AND submitted_at IS NULL').get(c.user.id, level) as { id: number; paper: number } | undefined
 
 export const jlptTestRoutes: Route[] = [
   ['GET', /^\/api\/jlpt-tests\/(n[345])$/, 'student', (c) => {
-    const level = c.params[0].toUpperCase() as Level, { papers } = JLPT_TESTS[level]
+    const level = c.params[0].toUpperCase() as TestLevel, { papers } = JLPT_TESTS[level]
     return { papers: papers.length, parts: papers[0].parts.map((p) => ({ name: p.name, minutes: p.minutes, questions: p.questions.length })), open: openTest(c, level) ?? null, taken: jlptTestsOf(c.db, c.user.id).filter((t) => t.level === level) }
   }],
   ['POST', /^\/api\/jlpt-tests\/(n[345])$/, 'student', (c) => {
-    const level = c.params[0].toUpperCase() as Level, paper = c.body.paper
+    const level = c.params[0].toUpperCase() as TestLevel, paper = c.body.paper
     if (!Number.isInteger(paper) || !JLPT_TESTS[level].papers[(paper as number) - 1]) fail(400, 'Choose a practice test.')
     const open = openTest(c, level)
     if (open) return open.paper === paper ? { id: open.id } : fail(409, ANOTHER)

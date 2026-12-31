@@ -46,7 +46,7 @@ export interface Lesson {
   blocks: Block[]
   questions: Question[]
   cards: Card[]
-  level?: 'N5' | 'N4' | 'N3'
+  level?: 'N5' | 'N4' | 'N3' | 'N2'
 }
 
 export interface MockFormat { questions: number; minutes: number; source: string }

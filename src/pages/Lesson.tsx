@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, message, type Block, type Question, type Track } from '../api.ts'
+import { api, message, type Block, type Level, type Question, type Track } from '../api.ts'
 import { Protected } from '../components/Protected.tsx'
 import { QuestionCard, Quiz } from '../components/Quiz.tsx'
 import { Listen, Recorder } from '../components/speech.tsx'
@@ -11,7 +11,7 @@ import { useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 
 interface LessonData {
-  id: string; title: string; track: Track; group: string; label: string; level: 'N5' | 'N4' | 'N3' | null; blocks: Block[]; questions: Question[]; cards: number
+  id: string; title: string; track: Track; group: string; label: string; level: Level | null; blocks: Block[]; questions: Question[]; cards: number
   position: number; total: number; next: string | null; done: boolean; submission: { body: string; at: number; feedback: string | null } | null
 }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, message, type JlptScore, type Level, type Question, type TakenTest } from '../api.ts'
+import { api, message, type JlptScore, type TestLevel, type Question, type TakenTest } from '../api.ts'
 import { Protected } from '../components/Protected.tsx'
 import { QuestionCard } from '../components/Quiz.tsx'
 import { Timed } from '../components/Timed.tsx'
@@ -11,14 +11,14 @@ import { useLoad } from '../useLoad.ts'
 interface PartInfo { name: string; minutes: number; questions: number; right: number | null; ids: string[] }
 interface TestList { papers: number; parts: PartInfo[]; open: { id: number; paper: number } | null; taken: TakenTest[] }
 interface TestData {
-  id: number; level: Level; paper: number; part: number; running: boolean; finished: boolean; remainingMs: number; parts: PartInfo[]; result: JlptScore | null
+  id: number; level: TestLevel; paper: number; part: number; running: boolean; finished: boolean; remainingMs: number; parts: PartInfo[]; result: JlptScore | null
   answers: Record<string, number>; questions: (Question & { answer?: number; why?: string })[]
 }
 
 export const PassBadge = ({ passed }: { passed: boolean }) => <span className={`nx-badge nx-badge--${passed ? 'correct' : 'review'}`}>{passed ? 'Over the pass line' : 'Under the pass line'}</span>
 
 /** On the course page of the level and on My Examination. */
-export function JlptTests({ level }: { level: Level }) {
+export function JlptTests({ level }: { level: TestLevel }) {
   const path = `/jlpt-tests/${level.toLowerCase()}`
   const navigate = useNavigate()
   const { data, error, reload } = useLoad<TestList>(path)
