@@ -92,8 +92,7 @@ function Results({ data }: { data: TestData }) {
       <section className="nx-card nx-stack">
         <div className="nx-row"><p className="nx-figure">{r.total} of 180 points</p><PassBadge passed={r.passed} /></div>
         <ul className="nx-list">
-          <li><span /><strong>Language and reading</strong><span><b>{r.reading} of 120</b> <span className="nx-small nx-muted">(need 38)</span></span></li>
-          <li><span /><strong>Listening</strong><span><b>{r.listening} of 60</b> <span className="nx-small nx-muted">(need 19)</span></span></li>
+          {r.sections.map((x) => <li key={x.name}><span /><strong>{x.name}</strong><span><b>{x.points} of {x.of}</b> <span className="nx-small nx-muted">(need {x.need})</span></span></li>)}
           <li><span /><strong>Total</strong><span><b>{r.total} of 180</b> <span className="nx-small nx-muted">(need {r.pass})</span></span></li>
         </ul>
         <p className="nx-small nx-muted">This is a school practice score. Here every right answer counts the same. The real JLPT uses scaled scores, so your real result can be different.</p>

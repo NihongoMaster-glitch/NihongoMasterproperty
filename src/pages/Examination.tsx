@@ -22,6 +22,7 @@ export function Examination() {
       </section>
       <JlptTests level="N5" />
       <JlptTests level="N4" />
+      <JlptTests level="N3" />
       <OfficialExams />
     </>
   )
