@@ -18,6 +18,7 @@ const QUESTIONS = [
   ['Can I study on my phone?', 'Yes. The site works on a phone, tablet or computer. You need an internet connection.'],
   ['How do I pay?', 'By GCash or bank transfer. Create your account first. The site then shows you the payment details. Each book page shows its price and the steps. After you upload your receipt, confirmation can take 3 to 5 minutes.'],
   ['Can I print the lessons?', 'No. Lessons are studied in this site only, and printing is turned off.'],
+  ['Do I get a certificate?', 'Yes. Finish every unit of your book and score 80% or more on its mock exam. You can then print a Nexora Academy certificate of completion. It is a school certificate, not an official exam result.'],
   ['Is this the official exam?', 'No. Nexora Academy helps you review. The official exam organization for your job sets the real exam, its dates and its rules.'],
   ['I already have an account. Where is my progress?', 'It is saved. Sign in and continue from your dashboard.'],
 ]

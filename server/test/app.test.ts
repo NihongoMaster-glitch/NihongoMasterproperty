@@ -9,7 +9,7 @@ import { after, before, test } from 'node:test'
 import { createApp } from '../app.ts'
 import { hashPassword } from '../auth.ts'
 import { CATEGORIES, moduleId } from '../content/categories.ts'
-import { lessonById, LESSONS, MODULES, mockPool, questionById } from '../content/index.ts'
+import { lessonById, LESSONS, MODULES, mockPool, moduleById, questionById } from '../content/index.ts'
 import { backupDaily, openDb, openFiles, type Db } from '../db.ts'
 import { brevoMailer, type Mail } from '../mail.ts'
 import { PRIVACY_VERSION } from '../privacy.ts'
@@ -639,4 +639,38 @@ test('the email service gets the key in a header only, and errors never contain 
   assert.deepEqual([body.sender.email, body.subject, body.textContent, body.htmlContent], ['school@example.com', 'S', 'T', '<p>T</p>'])
   assert.ok(!String(seen!.init.body).includes('secret-key'))
   await assert.rejects(brevoMailer('secret-key', 'school@example.com', answer(401))!(mail), (e: Error) => /401 unauthorized/.test(e.message) && !e.message.includes('secret-key'))
+})
+
+test('certificates: earned by study, locked to the name, and private', async () => {
+  const book = 'ssw1-agriculture', c = await newStudent('cert@example.com'), other = await newStudent('cert2@example.com')
+  const get = () => c.post(`/api/modules/${book}/certificate`)
+  const mock = (score: number) => db.prepare("INSERT INTO mocks (user_id, module_id, question_ids, started_at, ends_at, submitted_at, score) VALUES (?, ?, '[]', 0, 0, 1, ?)").run(c.id, book, score)
+  mock(100)
+  assert.equal((await get()).status, 400, 'the units come first')
+  for (const u of moduleById.get(book)!.units) db.prepare('INSERT INTO lessons_done VALUES (?, ?, 0)').run(c.id, u.id)
+  db.prepare('DELETE FROM mocks WHERE user_id = ?').run(c.id)
+  assert.equal((await get()).status, 400, 'and a mock exam')
+  mock(79)
+  assert.equal((await get()).status, 400)
+  assert.equal((await c.get(`/api/modules/${book}`)).body.certificate.earned, false)
+  mock(80)
+  const { id } = (await get()).body
+  assert.equal((await get()).body.id, id, 'one certificate for each book')
+  const mine = (await c.get(`/api/certificates/${id}`)).body
+  assert.match(mine.number, /^NA-2027-[2-9A-HJKMNP-Z]{8}$/)
+  assert.deepEqual([mine.name, mine.score, mine.book], ['Test Student', 80, 'Agriculture'])
+
+  assert.equal((await other.get(`/api/certificates/${id}`)).status, 404)
+  assert.equal((await client().get(`/api/certificates/${id}`)).status, 401)
+  assert.equal((await other.post(`/api/modules/${book}/certificate`)).status, 400)
+  assert.equal((await c.post('/api/modules/ssw2-construction/certificate')).status, 404)
+  db.prepare("UPDATE users SET name = 'Someone Else' WHERE id = ?").run(c.id)
+  assert.equal((await c.get(`/api/certificates/${id}`)).body.name, 'Test Student', 'a new account name does not change it')
+  assert.equal((await c.post(`/api/staff/certificates/${id}/name`)).status, 403)
+  assert.equal((await staff.post(`/api/staff/certificates/${id}/name`)).status, 200)
+  assert.equal((await staff.get(`/api/staff/certificates/${id}`)).body.name, 'Someone Else')
+  assert.equal((await staff.get(`/api/staff/students/${c.id}`)).body.certificates.length, 1)
+  assert.equal((await c.get('/api/my-data')).body.certificates.length, 1)
+  db.prepare('DELETE FROM users WHERE id = ?').run(c.id)
+  assert.equal((await staff.get(`/api/staff/certificates/${id}`)).status, 404)
 })

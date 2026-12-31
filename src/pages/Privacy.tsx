@@ -18,7 +18,7 @@ function NoticeText() {
       <h2>What we keep</h2>
       <ul>
         <li><b>Your account:</b> name, email, student number, the exam level and job category you chose, and when you agreed to this notice and the lesson rules. Your password is stored in a scrambled form that we cannot read.</li>
-        <li><b>Your study:</b> lessons you open and finish, your answers, review cards, mock exam scores, weak areas and activity.</li>
+        <li><b>Your study:</b> lessons you open and finish, your answers, review cards, mock exam scores, weak areas, activity and certificates.</li>
         <li><b>Your profile, if you fill it in:</b> phone and other contact, address, date of birth, nationality, goal, Japanese level, education, work experience and official exam results. You choose what to add, except your name.</li>
         <li><b>Files you add:</b> certificates, your resume, other documents, and receipts for your payments to the school.</li>
         <li><b>Your payments to the school:</b> what you bought, when, how much, how you paid and the receipt number. We keep at most the last 4 digits of a card or account. You do not pay on this site.</li>

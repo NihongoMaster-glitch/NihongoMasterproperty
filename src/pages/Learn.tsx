@@ -5,6 +5,7 @@ import { ModuleCard, SkillCard } from '../components/cards.tsx'
 import { LessonIndex } from '../components/LessonIndex.tsx'
 import { ErrorText, LevelBadge, Loading, Notice, PageHead, Progress, Tile } from '../components/ui.tsx'
 import { dayName } from '../format.ts'
+import { useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 
 export function LanguageIndex() {
@@ -48,6 +49,32 @@ interface ModuleData extends ModuleProgress {
   mock: { questions: number; minutes: number; source: string } | null
   mocks: { id: number; startedAt: number; submittedAt: number | null; score: number | null; open: boolean }[]
   readyToBook: boolean
+  certificate: { score: number; earned: boolean; id: number | null }
+}
+
+function GetCertificate({ data }: { data: ModuleData }) {
+  const user = useUser()
+  const navigate = useNavigate()
+  const [state, setState] = useState<{ error?: string; busy?: boolean }>({})
+  const { score, earned, id } = data.certificate
+  const get = async () => {
+    setState({ busy: true })
+    try { navigate(`/certificates/${(await api<{ id: number }>(`/modules/${data.id}/certificate`, {})).id}`) } catch (e) { setState({ error: message(e) }) }
+  }
+  return (
+    <section className="nx-card nx-stack">
+      <h2>Certificate of completion <span lang="ja">修了証</span></h2>
+      {id ? <><p>You earned your certificate for this book.</p><div><Link className="nx-btn" to={`/certificates/${id}`}>See my certificate</Link></div></>
+        : earned ? (
+          <>
+            <p>Well done. You earned your certificate. It will show this name: <b>{user.name}</b></p>
+            <p className="nx-small nx-muted">Check the spelling first. You can change it in <Link to="/profile">My Profile</Link> now. After you get the certificate, only staff can correct it.</p>
+            <div><button type="button" className="nx-btn" disabled={state.busy} onClick={() => void get()}>Get my certificate</button></div>
+            <ErrorText>{state.error}</ErrorText>
+          </>)
+          : <p>Finish units 1 to 5 and score {score}% or more on a mock exam. You can then print your certificate.</p>}
+    </section>
+  )
 }
 
 export function ModulePage() {
@@ -79,6 +106,7 @@ export function ModulePage() {
             <li><span className="nx-muted" style={{ minWidth: 24 }}>6</span><div><strong>Mock exam and weak areas</strong><span className="nx-small nx-muted">{data.mock.questions} questions, {data.mock.minutes} minutes{unlocked ? '' : '. Opens after units 1 to 5'}</span></div>
               <button className={`nx-btn${unlocked ? '' : ' nx-btn--outline'}`} disabled={!unlocked} onClick={() => void start()}>{open ? 'Continue' : 'Start'}</button></li>
           </ul><ErrorText>{fault}</ErrorText></section>
+          <GetCertificate data={data} />
           <Notice>{data.mock.source}</Notice>
           {data.mocks.some((m) => m.submittedAt) && (
             <section className="nx-card">

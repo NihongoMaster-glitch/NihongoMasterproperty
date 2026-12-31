@@ -15,6 +15,7 @@ const ACTIVITIES = [
   ['Weak area practice', 'The site finds the topics you miss and gives you more questions.'],
   ['Assignments and classes', 'Your teacher’s tasks and class times are on your dashboard.'],
   ['Japanese lessons', 'Kanji, adjectives, verbs, vocabulary, grammar, reading, speaking, writing and memorizing.'],
+  ['Certificate of completion', 'Finish every unit and score 80% or more on the mock exam. It is a school certificate, not an official exam result.'],
 ]
 
 function Cover({ level, category }: { level: 1 | 2; category: Category }) {

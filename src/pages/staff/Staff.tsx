@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, message, type Activity, type PrivacyInfo, type ModuleInfo, type ModuleProgress, type OpenReceipt, type SkillProgress, type Topic, type Track, type User } from '../../api.ts'
+import { api, message, type Activity, type Certificate, type PrivacyInfo, type ModuleInfo, type ModuleProgress, type OpenReceipt, type SkillProgress, type Topic, type Track, type User } from '../../api.ts'
 import { ErrorText, Field, Loading, Notice, PageHead, Progress, Select } from '../../components/ui.tsx'
 import { dayName, formatDate, formatTime, groupBy, plural } from '../../format.ts'
 import { useLoad } from '../../useLoad.ts'
@@ -50,7 +50,7 @@ export function Students() {
   )
 }
 
-interface StudentData extends User { receipts: OpenReceipt[]; paid: (string | null)[]; modules: ModuleProgress[]; language: SkillProgress[]; weak: Topic[]; activity: Activity[]; mocks: { id: number; moduleId: string; submittedAt: number; score: number }[] }
+interface StudentData extends User { certificates: Certificate[]; receipts: OpenReceipt[]; paid: (string | null)[]; modules: ModuleProgress[]; language: SkillProgress[]; weak: Topic[]; activity: Activity[]; mocks: { id: number; moduleId: string; submittedAt: number; score: number }[] }
 
 export function Student() {
   const { id } = useParams()
@@ -115,6 +115,7 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
           {s.weak.length ? <ul className="nx-list">{s.weak.map((t) => <li key={t.topic}><span className="nx-badge nx-badge--review">{t.percent}%</span><strong>{t.topic}</strong><span /></li>)}</ul> : <p className="nx-muted">None now.</p>}
           {s.mocks.length > 0 && <><h2 style={{ margin: '24px 0 16px' }}>Mock exams</h2><ul className="nx-list">{s.mocks.map((m) => <li key={m.id}><b>{m.score}%</b><span>{(() => { const x = options.modules.find((o) => o.id === m.moduleId); return x ? moduleName(x) : m.moduleId })()}</span><span className="nx-muted">{dayName(m.submittedAt)}</span></li>)}</ul></>}
         </section>
+        {s.certificates.length > 0 && <Certificates items={s.certificates} name={s.name} reload={reload} />}
         <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Recent activity</h2>
           <p style={{ marginBottom: 16 }}><Link to={`/staff/students/${s.id}/report`}>See progress report</Link></p>
           {s.activity.length ? <ul className="nx-list">{s.activity.map((a) => <li key={a.id}><span className="nx-small nx-muted">{dayName(a.at)}</span><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.detail}</span></div><span /></li>)}</ul> : <p className="nx-muted">Nothing yet.</p>}
@@ -250,5 +251,22 @@ export function StaffLessons() {
       <div className="grid-3">{groupBy(data.lessons, (l) => l.group).map(([g, ls]) => (
         <section key={g} className="nx-card"><h2 style={{ marginBottom: 8 }}>{g}</h2><ul>{ls.map((l) => <li key={l.id} style={{ padding: '6px 0' }}><Link to={`/lessons/${l.id}`}>{l.title}</Link></li>)}</ul></section>))}</div>
     </>
+  )
+}
+
+function Certificates({ items, name, reload }: { items: Certificate[]; name: string; reload: () => void }) {
+  const [state, setState] = useState<{ note?: string; error?: string }>({})
+  const correct = async (c: Certificate) => {
+    if (!confirm(`Change the name on ${c.number} from ${c.name} to ${name}?`)) return
+    try { await api(`/staff/certificates/${c.id}/name`, {}); setState({ note: 'The name is changed.' }); reload() } catch (e) { setState({ error: message(e) }) }
+  }
+  return (
+    <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Certificates</h2>
+      <ul className="nx-list to-check certificates">{items.map((c) => (
+        <li key={c.id}><div><strong>SSW {c.level} {c.book}</strong><span className="nx-small nx-muted">{c.number}<br />{c.name}, {c.score}%</span></div>
+          <div className="nx-row"><Link to={`/certificates/${c.id}`} aria-label={`See certificate ${c.number}`}>See</Link>
+            {c.name !== name && <button type="button" className="nx-btn nx-btn--quiet" onClick={() => void correct(c)}>Correct the name</button>}</div></li>))}</ul>
+      <p role="status">{state.note}</p><ErrorText>{state.error}</ErrorText>
+    </section>
   )
 }

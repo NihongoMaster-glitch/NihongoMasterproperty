@@ -7,6 +7,7 @@ import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
 import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
+import { CERTIFICATE_SCORE, certificatesOf, earned, findCertificate, issue } from './certificates.ts'
 import type { SendMail } from './mail.ts'
 import { documentsOf, examsOf, openReceipts, paidItems, profileOf, purchasesOf, readPayDetails, recordRoutes, savePayDetails, type ReceiptEvents } from './records.ts'
 import { SKILLS } from './content/language.ts'
@@ -141,6 +142,7 @@ function personalData(db: Db, files: Db, id: number) {
     answers: all(`SELECT topic, correct, ${date('at')} AS at FROM answers WHERE user_id = ? ORDER BY id`),
     reviewCards: all(`SELECT card_id AS card, box, reviews, ${date('due')} AS due FROM cards WHERE user_id = ?`),
     mockExams: all(`SELECT module_id AS module, score, ${date('started_at')} AS startedAt, ${date('submitted_at')} AS finishedAt FROM mocks WHERE user_id = ? ORDER BY id`),
+    certificates: certificatesOf(db, id),
     writing: all(`SELECT lesson_id AS lesson, body, ${date('at')} AS at, feedback FROM submissions WHERE user_id = ? ORDER BY id`),
     activity: all(`SELECT title, detail, ${date('at')} AS at FROM activity WHERE user_id = ? ORDER BY id`),
   }
@@ -280,7 +282,23 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       if (!enrolledModules(c.db, c.user.id).includes(id)) fail(404, 'You are not enrolled in this module.')
       const mocks = c.db.prepare('SELECT id, started_at startedAt, ends_at endsAt, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND module_id = ? ORDER BY id DESC LIMIT 5').all(c.user.id, id) as { endsAt: number; submittedAt: number | null }[]
       return { ...moduleProgress(c.db, c.user.id, id, doneLessons(c.db, c.user.id)), mock: moduleById.get(id)?.mock ?? null,
-        mocks: mocks.map((m) => ({ ...m, open: !m.submittedAt && m.endsAt > c.now })), readyToBook: readyToBook(c.db, c.user.id, id) }
+        mocks: mocks.map((m) => ({ ...m, open: !m.submittedAt && m.endsAt > c.now })), readyToBook: readyToBook(c.db, c.user.id, id),
+        certificate: { score: CERTIFICATE_SCORE, earned: earned(c.db, c.user.id, id), id: certificatesOf(c.db, c.user.id).find((x) => x.moduleId === id)?.id ?? null } }
+    }],
+    ['POST', /^\/api\/modules\/([a-z0-9-]+)\/certificate$/, 'student', (c) => {
+      const m = requireModule(c, c.params[0])
+      if (!earned(c.db, c.user.id, m.id)) fail(400, `Finish every unit and score ${CERTIFICATE_SCORE}% or more on a mock exam first.`)
+      return { id: issue(c.db, c.user, m.id, c.now) }
+    }],
+    ['GET', /^\/api\/certificates\/(\d+)$/, 'student', (c) => findCertificate(c.db, idOf(c.params[0]), c.user.id) ?? fail(404, 'This certificate was not found.')],
+    ['GET', /^\/api\/staff\/certificates\/(\d+)$/, 'staff', (c) => {
+      const id = idOf(c.params[0]), found = findCertificate(c.db, id) ?? fail(404, 'This certificate was not found.')
+      return { ...found, userId: (c.db.prepare('SELECT user_id u FROM certificates WHERE id = ?').get(id) as { u: number }).u }
+    }],
+    // Only staff can correct a name, so a certificate cannot be passed to someone else.
+    ['POST', /^\/api\/staff\/certificates\/(\d+)\/name$/, 'staff', (c) => {
+      const r = c.db.prepare('UPDATE certificates SET name = (SELECT name FROM users WHERE id = user_id) WHERE id = ?').run(idOf(c.params[0]))
+      return r.changes ? { ok: true } : fail(404, 'This certificate was not found.')
     }],
 
     ['GET', /^\/api\/lessons\/([\w.-]+)$/, 'signedIn', (c) => {
@@ -409,7 +427,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
     ['GET', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
       const u = student(c, c.params[0])
       const done = doneLessons(c.db, u.id)
-      return { ...me(u), paid: paidItems(c.db, u.id), receipts: openReceipts(c.db, files, u.id), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
+      return { ...me(u), certificates: certificatesOf(c.db, u.id), paid: paidItems(c.db, u.id), receipts: openReceipts(c.db, files, u.id), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
         activity: c.db.prepare('SELECT id, track, title, detail, at FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(u.id),
         mocks: c.db.prepare('SELECT id, module_id moduleId, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 10').all(u.id) }
     }],

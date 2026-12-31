@@ -28,6 +28,7 @@ export interface Purchase { id: number; item: string; moduleId: string | null; a
 export interface OfficialExam { id: number; name: string; date: string; status: 'planned' | 'waiting' | 'passed' | 'failed'; score: string }
 
 export interface Price { moduleId: string; amount: number; currency: string; note: string }
+export interface Certificate { id: number; number: string; name: string; score: number; issuedAt: number; moduleId: string; level: 1 | 2; book: string; ja: string }
 export interface PayDetail { method: string; bank: string; name: string; number: string }
 export interface Book { units: { title: string; summary: string; questions: number; words: number }[]; mock: { questions: number; minutes: number }; price: Price | null }
 

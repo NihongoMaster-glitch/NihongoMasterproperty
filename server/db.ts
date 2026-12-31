@@ -75,6 +75,10 @@ CREATE TABLE IF NOT EXISTS purchases (
   reference TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('paid','waiting','refunded')), created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS purchases_user ON purchases (user_id);
+CREATE TABLE IF NOT EXISTS certificates (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, number TEXT NOT NULL UNIQUE,
+  module_id TEXT NOT NULL, name TEXT NOT NULL, score INTEGER NOT NULL, issued_at INTEGER NOT NULL, UNIQUE (user_id, module_id)
+);
 CREATE TABLE IF NOT EXISTS pay_details (
   method TEXT PRIMARY KEY, bank TEXT NOT NULL, name TEXT NOT NULL, number TEXT NOT NULL, changed_by TEXT NOT NULL, changed_at INTEGER NOT NULL
 );

@@ -14,6 +14,7 @@ import { Mock } from './pages/Mock.tsx'
 import { StaffAssignments, StaffClasses, StaffLessons, StaffWriting, Student, Students } from './pages/staff/Staff.tsx'
 import { ActivityPage, Assignments, DailyReview, Schedule, WeakArea, WeakPractice } from './pages/Study.tsx'
 import { AgreeAgain, Privacy } from './pages/Privacy.tsx'
+import { CertificatePage } from './pages/Certificate.tsx'
 import { MyReport, StudentReport } from './pages/Report.tsx'
 import { useSession } from './session.tsx'
 
@@ -40,6 +41,7 @@ export default function App() {
   if (user.status !== 'active') return <Waiting />
   if (user.role === 'staff') return (
     <Routes>
+      <Route path="certificates/:id" element={<CertificatePage />} />
       <Route element={<StaffLayout />}>
         <Route index element={<Students />} />
         <Route path="staff/students/:id" element={<Student />} />
@@ -57,6 +59,7 @@ export default function App() {
   )
   return (
     <Routes>
+      <Route path="certificates/:id" element={<CertificatePage />} />
       <Route element={<StudentLayout />}>
         <Route index element={<Dashboard />} />
         <Route path="profile" element={<ProfilePage />} />
