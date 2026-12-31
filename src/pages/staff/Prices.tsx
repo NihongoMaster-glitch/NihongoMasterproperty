@@ -59,7 +59,7 @@ function PayDetailsForm({ saved, reload }: { saved: Saved[]; reload: () => void 
         <Field label="Bank account number" inputMode="numeric" autoComplete="off" maxLength={30} value={bank.number} onChange={(e) => { setBank({ ...bank, number: e.target.value }); setState({}) }} />
         <Field label="Bank account name" autoComplete="off" maxLength={100} value={bank.name} onChange={(e) => { setBank({ ...bank, name: e.target.value }); setState({}) }} />
       </fieldset>
-      <div style={{ maxWidth: 420 }}><Field label="Your password" type="password" autoComplete="current-password" required value={password} onChange={(e) => { setPassword(e.target.value); setState({}) }} help="Your sign-in password for this site. Never type a GCash PIN or bank password here." /></div>
+      <div style={{ maxWidth: 336 }}><Field label="Your password" type="password" autoComplete="current-password" required value={password} onChange={(e) => { setPassword(e.target.value); setState({}) }} help="Your sign-in password for this site. Never type a GCash PIN or bank password here." /></div>
       <ErrorText>{state.error}</ErrorText>
       <div className="nx-row"><button className="nx-btn" disabled={state.busy}>Save payment details</button><span role="status">{state.note}</span></div>
       {saved[0] && <p className="nx-small nx-muted">Last changed by {saved[0].changedBy}, {formatDate(saved[0].changedAt)}, {formatTime(saved[0].changedAt)}. Check the numbers with a small test payment.</p>}

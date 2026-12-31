@@ -18,7 +18,7 @@ export function Account() {
       <PageHead title="My Account" ja={student ? 'アカウント' : undefined}>{user.name} · {user.email}{student && ` · ${user.studentNo}`}</PageHead>
       {student && <><CanLearn /><MyPurchases /></>}
       {!student && <EmailAlerts />}
-      <section className="nx-card" style={{ maxWidth: 480 }}><h2 style={{ marginBottom: 16 }}>Change password</h2><PasswordForm /></section>
+      <section className="nx-card" style={{ maxWidth: 384 }}><h2 style={{ marginBottom: 12 }}>Change password</h2><PasswordForm /></section>
       {student && <MyData />}
       <div><button className="nx-btn nx-btn--outline" onClick={() => void signOut()}>Sign out</button></div>
     </>
@@ -34,7 +34,7 @@ function EmailAlerts() {
     try { await work(); setState({ note, on }); reload() } catch (e) { setState({ error: message(e) }) }
   }
   return (
-    <section className="nx-card nx-stack" style={{ maxWidth: 480 }}>
+    <section className="nx-card nx-stack" style={{ maxWidth: 384 }}>
       <h2>Email alerts</h2>
       {!data ? <Loading error={error} retry={reload} /> : (
         <>
@@ -53,13 +53,13 @@ function CanLearn() {
   const { data, error, reload } = useLoad<{ modules: ModuleProgress[]; language: SkillProgress[] }>('/dashboard')
   return (
     <section className="nx-card">
-      <h2 style={{ marginBottom: 16 }}>What I can learn</h2>
+      <h2 style={{ marginBottom: 12 }}>What I can learn</h2>
       {!data ? <Loading error={error} retry={reload} /> : (
         <ul className="nx-list">
           <li><Tile text="言葉" track="language" soft /><div><strong>Japanese language</strong><span className="nx-small nx-muted">{data.language.map((s) => s.en).join(', ')}</span></div><Link to="/language" aria-label="Open Japanese language">Open</Link></li>
           {data.modules.map((m) => <li key={m.id}><Tile text={m.kanji} soft /><div><strong>{m.name}</strong><span className="nx-small"><LevelBadge level={m.level} />{!m.ready && <span className="nx-muted"> In preparation</span>}</span></div><Link to={`/skills/${m.id}`} aria-label={`Open ${m.name}`}>Open</Link></li>)}
         </ul>)}
-      {data && <div style={{ marginTop: 24, maxWidth: 420 }}><Select label="Buy another book" value="" onChange={(id) => { if (id) navigate(`/books/${id}`) }}>
+      {data && <div style={{ marginTop: 17, maxWidth: 336 }}><Select label="Buy another book" value="" onChange={(id) => { if (id) navigate(`/books/${id}`) }}>
         <option value="">Choose a book to see its price</option>
         {CATEGORIES.flatMap((k) => k.levels.map((l) => ({ id: moduleId(l, k.slug), name: `SSW ${l} ${k.en}` }))).filter((b) => !data.modules.some((m) => m.id === b.id)).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
       </Select></div>}

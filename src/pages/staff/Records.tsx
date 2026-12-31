@@ -32,7 +32,7 @@ export function StudentRecords({ id, waitingFor, open, modules, onModule }: { id
         </section>
         <section className="nx-card nx-stack"><h2>Files</h2>
           {own.length ? <FileList files={own} path={`/staff/students/${id}/documents`} /> : <p className="nx-muted">No files yet.</p>}
-          <h2 style={{ marginTop: 8 }}>Official exams</h2>
+          <h2 style={{ marginTop: 6 }}>Official exams</h2>
           {data.exams.length ? <ul className="nx-list">{data.exams.map((x) => <li key={x.id}><ExamBadge status={x.status} /><div><strong>{x.name}</strong><span className="nx-small nx-muted">{formatDay(x.date)}{x.score && `, score ${x.score}`}</span></div><span /></li>)}</ul> : <p className="nx-muted">None added yet.</p>}
         </section>
       </div>

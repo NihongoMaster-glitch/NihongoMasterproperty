@@ -83,7 +83,7 @@ export function Register() {
         <Field label="Email" type="email" autoComplete="username" required value={form.email} onChange={set('email')} />
         <Field label="Password" type="password" autoComplete="new-password" required minLength={12} maxLength={200} value={form.password} onChange={set('password')} help="At least 12 characters. Three or four words work well." />
         <fieldset className="nx-field">
-          <legend className="nx-label" style={{ marginBottom: 6 }}>Which exam are you preparing for?</legend>
+          <legend className="nx-label" style={{ marginBottom: 4 }}>Which exam are you preparing for?</legend>
           <div className="nx-row">
             {['1', '2'].map((l) => (
               <button key={l} type="button" className="nx-chip" aria-pressed={form.level === l} onClick={() => setForm({ ...form, level: l, category: '' })}>SSW {l}</button>

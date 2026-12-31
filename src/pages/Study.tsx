@@ -91,8 +91,8 @@ export function Assignments() {
   return (
     <>
       <PageHead title="My Assignment">An assignment is done when you finish its lesson.</PageHead>
-      <section className="nx-card"><h2 style={{ marginBottom: 16 }}>To do</h2>{open.length ? <ul className="nx-list">{open.map(row)}</ul> : <p className="nx-muted">Nothing to do now.</p>}</section>
-      {done.length > 0 && <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Done</h2><ul className="nx-list">{done.map(row)}</ul></section>}
+      <section className="nx-card"><h2 style={{ marginBottom: 12 }}>To do</h2>{open.length ? <ul className="nx-list">{open.map(row)}</ul> : <p className="nx-muted">Nothing to do now.</p>}</section>
+      {done.length > 0 && <section className="nx-card"><h2 style={{ marginBottom: 12 }}>Done</h2><ul className="nx-list">{done.map(row)}</ul></section>}
     </>
   )
 }
@@ -108,7 +108,7 @@ export function ActivityPage() {
       {!days.length && <p className="nx-muted">Finish a lesson and it will be recorded here.</p>}
       {days.map(([day, rows]) => (
         <section key={day} className="nx-card">
-          <h2 style={{ marginBottom: 16 }}>{dayName(day)}</h2>
+          <h2 style={{ marginBottom: 12 }}>{dayName(day)}</h2>
           <ul className="nx-list">{rows.map((a) => (
             <li key={a.id}><Tile text={a.track === 'language' ? '言' : '技'} track={a.track} soft /><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.detail}</span></div><span className="nx-small nx-muted">{formatTime(a.at)}</span></li>))}</ul>
         </section>

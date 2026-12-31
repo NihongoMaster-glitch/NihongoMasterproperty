@@ -61,8 +61,8 @@ function BlockView({ block: b, lesson, reload }: { block: Block; lesson: LessonD
   switch (b.type) {
     case 'text': return <section className="lead">{b.title && <h2>{b.title}</h2>}<p>{b.body}</p></section>
     case 'notice': return <Notice><b>{b.title}</b> {b.body}</Notice>
-    case 'words': return <section className="nx-card">{b.title && <h2 style={{ marginBottom: 8 }}>{b.title}</h2>}<Words words={b.words} /></section>
-    case 'examples': return <section className="nx-card"><h2 style={{ marginBottom: 8 }}>{b.title ?? 'Examples'}</h2><ul className="words">{b.lines.map((l) => <li key={l.jp}><span className="nx-jp"><Jp text={l.jp} /></span><span className="nx-muted">{l.en}</span><Listen text={l.jp} /></li>)}</ul></section>
+    case 'words': return <section className="nx-card">{b.title && <h2 style={{ marginBottom: 6 }}>{b.title}</h2>}<Words words={b.words} /></section>
+    case 'examples': return <section className="nx-card"><h2 style={{ marginBottom: 6 }}>{b.title ?? 'Examples'}</h2><ul className="words">{b.lines.map((l) => <li key={l.jp}><span className="nx-jp"><Jp text={l.jp} /></span><span className="nx-muted">{l.en}</span><Listen text={l.jp} /></li>)}</ul></section>
     case 'passage': return <section className="passage nx-stack">{b.jp.map((l) => <p key={l} className="nx-jp"><Jp text={l} /></p>)}<details><summary>Show English</summary><p className="nx-muted">{b.en}</p></details></section>
     case 'kanji': return (
       <section className="nx-card kanji-block">

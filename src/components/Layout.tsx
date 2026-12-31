@@ -10,7 +10,7 @@ export function TopBar({ start, children }: { start?: ReactNode; children?: Reac
   return (
     <header className="nx-top">
       {start}
-      <Link to="/" className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy" width="139" height="40" /></Link>
+      <Link to="/" className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy" width="104" height="30" /></Link>
       <div className="nx-top__end">
         {children}
         {user && <Link to="/account" className="top-name">{user.name.split(' ')[0]}</Link>}

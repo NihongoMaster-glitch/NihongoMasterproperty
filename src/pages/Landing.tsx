@@ -61,7 +61,7 @@ export function Landing() {
   return (
     <div className="land">
       <header className="land__top land__band">
-        <span className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy" width="180" height="52" /></span>
+        <span className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy" width="132" height="38" /></span>
         <Link to="/sign-in">Sign in</Link>
       </header>
       <main>

@@ -37,7 +37,7 @@ export function Students() {
       {privacy && !privacy.contact && <Notice><b>The privacy notice has no contact yet.</b> Add PRIVACY_CONTACT in your hosting settings before students join. HOSTING.md has the steps.</Notice>}
       {asked.length > 0 && <Notice><b>Asked for their data to be deleted:</b> {asked.map((s, i) => <span key={s.id}>{i > 0 && ', '}<Link to={`/staff/students/${s.id}`}>{s.name}</Link> ({formatDate(s.deletionAskedAt!)})</span>)}</Notice>}
       {toCheck.length > 0 && (
-        <section className="nx-card"><div className="lead" style={{ marginBottom: 16 }}><h2>Waiting for approval</h2><p className="nx-muted">Open the receipt, check that the money arrived, then record the payment. The book then opens.</p></div>
+        <section className="nx-card"><div className="lead" style={{ marginBottom: 12 }}><h2>Waiting for approval</h2><p className="nx-muted">Open the receipt, check that the money arrived, then record the payment. The book then opens.</p></div>
           <ul className="nx-list to-check">{toCheck.map((s) => (
             <li key={s.id}><span className={`nx-badge ${s.receipts.length ? 'nx-badge--correct' : ''}`}>{s.receipts.length ? 'Receipt sent' : 'No receipt yet'}</span><div><strong>{s.name}</strong><span className="nx-small nx-muted">{s.email} · {bookOf(s) ? moduleName(bookOf(s)!) : 'No module chosen'}{s.receipts.length > 0 && ` · sent ${dayName(sentAt(s))}, ${formatTime(sentAt(s))}`}</span></div>
               <Link className="nx-btn" to={`/staff/students/${s.id}`} aria-label={`Record payment from ${s.name}`}>Record payment</Link></li>))}</ul></section>
@@ -111,13 +111,13 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
           {s.modules.map((m) => <Progress key={m.id} done={m.finished} total={6} label={moduleName(m)} />)}
           <div data-track="language" className="nx-stack">{s.language.map((l) => <Progress key={l.id} done={l.done} total={l.total} label={l.en} />)}</div>
         </section>
-        <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Weak areas</h2>
+        <section className="nx-card"><h2 style={{ marginBottom: 12 }}>Weak areas</h2>
           {s.weak.length ? <ul className="nx-list">{s.weak.map((t) => <li key={t.topic}><span className="nx-badge nx-badge--review">{t.percent}%</span><strong>{t.topic}</strong><span /></li>)}</ul> : <p className="nx-muted">None now.</p>}
-          {s.mocks.length > 0 && <><h2 style={{ margin: '24px 0 16px' }}>Mock exams</h2><ul className="nx-list">{s.mocks.map((m) => <li key={m.id}><b>{m.score}%</b><span>{(() => { const x = options.modules.find((o) => o.id === m.moduleId); return x ? moduleName(x) : m.moduleId })()}</span><span className="nx-muted">{dayName(m.submittedAt)}</span></li>)}</ul></>}
+          {s.mocks.length > 0 && <><h2 style={{ margin: '17px 0 12px' }}>Mock exams</h2><ul className="nx-list">{s.mocks.map((m) => <li key={m.id}><b>{m.score}%</b><span>{(() => { const x = options.modules.find((o) => o.id === m.moduleId); return x ? moduleName(x) : m.moduleId })()}</span><span className="nx-muted">{dayName(m.submittedAt)}</span></li>)}</ul></>}
         </section>
         {s.certificates.length > 0 && <Certificates items={s.certificates} name={s.name} reload={reload} />}
-        <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Recent activity</h2>
-          <p style={{ marginBottom: 16 }}><Link to={`/staff/students/${s.id}/report`}>See progress report</Link></p>
+        <section className="nx-card"><h2 style={{ marginBottom: 12 }}>Recent activity</h2>
+          <p style={{ marginBottom: 12 }}><Link to={`/staff/students/${s.id}/report`}>See progress report</Link></p>
           {s.activity.length ? <ul className="nx-list">{s.activity.map((a) => <li key={a.id}><span className="nx-small nx-muted">{dayName(a.at)}</span><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.detail}</span></div><span /></li>)}</ul> : <p className="nx-muted">Nothing yet.</p>}
         </section>
       </div>
@@ -167,7 +167,7 @@ export function StaffAssignments() {
           <Field label="Due" type="datetime-local" required value={f.due} onChange={(e) => setF({ ...f, due: e.target.value })} help="In your own time zone." />
           <ErrorText>{error}</ErrorText><div><button className="nx-btn">Give assignment</button></div>
         </form>
-        <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Given</h2>
+        <section className="nx-card"><h2 style={{ marginBottom: 12 }}>Given</h2>
           {list.data.length ? <ul className="nx-list">{list.data.map((a) => <li key={a.id}><span className="nx-small">{formatDate(a.dueAt)}<br />{formatTime(a.dueAt)}</span><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.lesson} · {a.module ? moduleName(a.module) : 'All students'}</span></div><button className="nx-btn nx-btn--quiet" onClick={() => void remove(a.id)} aria-label={`Remove ${a.title}`}>Remove</button></li>)}</ul> : <p className="nx-muted">No assignments yet.</p>}
         </section>
       </div>
@@ -204,7 +204,7 @@ export function StaffClasses() {
           <Field label="Online class link (optional)" type="url" value={f.link} onChange={(e) => setF({ ...f, link: e.target.value })} />
           <ErrorText>{error}</ErrorText><div><button className="nx-btn">Add class</button></div>
         </form>
-        <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Coming up</h2>
+        <section className="nx-card"><h2 style={{ marginBottom: 12 }}>Coming up</h2>
           {list.data.length ? <ul className="nx-list">{list.data.map((a) => <li key={a.id}><span className="nx-small">{formatDate(a.startsAt)}<br />{formatTime(a.startsAt)}</span><div><strong>{a.title}</strong><span className="nx-small nx-muted">{a.module ? moduleName(a.module) : 'All students'}</span></div><button className="nx-btn nx-btn--quiet" onClick={() => void remove(a.id)} aria-label={`Remove ${a.title}`}>Remove</button></li>)}</ul> : <p className="nx-muted">No classes yet.</p>}
         </section>
       </div>
@@ -236,7 +236,7 @@ function WritingCard({ s, reload }: { s: Writing; reload: () => void }) {
     <form className="nx-card nx-stack" onSubmit={(e) => void send(e)}>
       <div><h2>{s.name}</h2><p className="nx-small nx-muted">{s.lesson} · {dayName(s.at)}, {formatTime(s.at)}</p></div>
       <p className="nx-jp" lang="ja" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{s.body}</p>
-      <div className="nx-field"><label htmlFor={`f${s.id}`}>Your feedback</label><textarea id={`f${s.id}`} className="nx-input" style={{ minHeight: 96 }} required maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} /></div>
+      <div className="nx-field"><label htmlFor={`f${s.id}`}>Your feedback</label><textarea id={`f${s.id}`} className="nx-input" style={{ minHeight: 69 }} required maxLength={2000} value={feedback} onChange={(e) => setFeedback(e.target.value)} /></div>
       <div className="nx-row"><button className="nx-btn">{s.feedback ? 'Update feedback' : 'Send feedback'}</button><span role="status">{note}</span></div>
     </form>
   )
@@ -249,7 +249,7 @@ export function StaffLessons() {
     <>
       <PageHead title="Lessons">Open any lesson to check it as students see it.</PageHead>
       <div className="grid-3">{groupBy(data.lessons, (l) => l.group).map(([g, ls]) => (
-        <section key={g} className="nx-card"><h2 style={{ marginBottom: 8 }}>{g}</h2><ul>{ls.map((l) => <li key={l.id} style={{ padding: '6px 0' }}><Link to={`/lessons/${l.id}`}>{l.title}</Link></li>)}</ul></section>))}</div>
+        <section key={g} className="nx-card"><h2 style={{ marginBottom: 6 }}>{g}</h2><ul>{ls.map((l) => <li key={l.id} style={{ padding: '4px 0' }}><Link to={`/lessons/${l.id}`}>{l.title}</Link></li>)}</ul></section>))}</div>
     </>
   )
 }
@@ -261,7 +261,7 @@ function Certificates({ items, name, reload }: { items: Certificate[]; name: str
     try { await api(`/staff/certificates/${c.id}/name`, {}); setState({ note: 'The name is changed.' }); reload() } catch (e) { setState({ error: message(e) }) }
   }
   return (
-    <section className="nx-card"><h2 style={{ marginBottom: 16 }}>Certificates</h2>
+    <section className="nx-card"><h2 style={{ marginBottom: 12 }}>Certificates</h2>
       <ul className="nx-list to-check certificates">{items.map((c) => (
         <li key={c.id}><div><strong>SSW {c.level} {c.book}</strong><span className="nx-small nx-muted">{c.number}<br />{c.name}, {c.score}%</span></div>
           <div className="nx-row"><Link to={`/certificates/${c.id}`} aria-label={`See certificate ${c.number}`}>See</Link>

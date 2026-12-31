@@ -88,7 +88,7 @@ export function MyData() {
     try { setUser((await api<{ user: User }>('/deletion-request', { on })).user) } catch (e) { setError(message(e)) }
   }
   return (
-    <section className="nx-card nx-stack" style={{ maxWidth: 480 }}>
+    <section className="nx-card nx-stack" style={{ maxWidth: 384 }}>
       <h2>My data</h2>
       <p>See what we keep and why in the <Link to="/privacy">privacy notice</Link>.</p>
       {user.deletionAskedAt && <Notice>You asked for deletion on {formatDate(user.deletionAskedAt)}. Staff will contact you. You can keep studying until then.</Notice>}

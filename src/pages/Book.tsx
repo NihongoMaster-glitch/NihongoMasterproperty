@@ -22,7 +22,7 @@ function Cover({ level, category }: { level: 1 | 2; category: Category }) {
   return (
     <div className="book" data-level={level}>
       <div className="book__cover">
-        <img src="/logo-compact.svg" alt="" width="160" height="46" />
+        <img src="/logo-compact.svg" alt="" width="118" height="34" />
         <span className="book__kanji" lang="ja" aria-hidden="true">{category.kanji}</span>
         <div className="book__title"><b>SSW {level}</b><span>Prometric Skills Module</span><strong>{category.book ?? category.en}</strong><span lang="ja">{category.ja}</span></div>
       </div>
@@ -37,7 +37,7 @@ export function BookPage({ id }: { id: string }) {
   return (
     <div className="land">
       <header className="book-top land__band">
-        <Link to="/" className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy first page" width="180" height="52" /></Link>
+        <Link to="/" className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy first page" width="132" height="38" /></Link>
         {user ? <Link to="/">My site</Link> : <Link to="/sign-in">Sign in</Link>}
       </header>
       <main className="land__band book-page">

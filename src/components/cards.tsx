@@ -5,7 +5,7 @@ import { LevelBadge, Progress, Tile } from './ui.tsx'
 export const SkillCard = ({ s }: { s: SkillProgress }) => (
   <Link className="nx-card skill-card" data-track="language" to={`/language/${s.id}`}>
     <Tile text={s.kanji} track="language" soft />
-    <div className="nx-stack" style={{ gap: 6 }}><h3>{s.en}</h3><Progress done={s.done} total={s.total} label="Lessons" /></div>
+    <div className="nx-stack" style={{ gap: 4 }}><h3>{s.en}</h3><Progress done={s.done} total={s.total} label="Lessons" /></div>
   </Link>
 )
 

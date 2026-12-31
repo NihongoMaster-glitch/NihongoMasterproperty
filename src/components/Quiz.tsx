@@ -63,7 +63,7 @@ export function Quiz({ questions, onFinish }: { questions: Question[]; onFinish:
       <QuestionCard key={q.id} q={q} choice={choice} onChoose={setChoice} result={result} />
       <div role="status">
         {result && (
-          <div className="nx-stack" style={{ gap: 8 }}>
+          <div className="nx-stack" style={{ gap: 6 }}>
             <div><span className={`nx-badge nx-badge--${result.correct ? 'correct' : 'review'}`}>{result.correct ? 'Correct' : 'Review this one'}</span></div>
             <p>{result.why}</p>
           </div>

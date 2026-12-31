@@ -84,7 +84,7 @@ export function Loading({ error, retry }: { error?: string; retry?: () => void }
 export function PageHead({ title, ja, children }: { title: string; ja?: string; children?: ReactNode }) {
   return (
     <header className="lead">
-      <h1>{title}{ja && <span lang="ja" className="nx-muted" style={{ fontSize: 17, marginLeft: 12 }}>{ja}</span>}</h1>
+      <h1>{title}{ja && <span lang="ja" className="nx-muted" style={{ fontSize: 13.5, marginLeft: 9 }}>{ja}</span>}</h1>
       {children && <p className="nx-muted">{children}</p>}
     </header>
   )

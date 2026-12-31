@@ -66,7 +66,7 @@ export function MenuButton({ menu }: { menu: MenuState }) {
   const Icon = menu.phone && menu.open ? X : MenuIcon
   return (
     <button className="menu-button" onClick={menu.toggle} aria-expanded={menu.open} aria-controls="menu" aria-label="Menu" title={menu.open ? 'Close menu' : 'Open menu'}>
-      <Icon size={24} aria-hidden="true" />
+      <Icon size={18} aria-hidden="true" />
     </button>
   )
 }
@@ -82,7 +82,7 @@ export function Menu({ menu }: { menu: MenuState }) {
             <h2><span lang="ja">{g.ja}</span>{g.en}</h2>
             <ul>{g.items.map(([to, ja, en, Icon]) => (
               <li key={to}><NavLink to={to} end title={small ? `${ja} ${en}` : undefined} onClick={menu.close}>
-                <Icon size={20} aria-hidden="true" /><span className="menu-text"><span lang="ja">{ja}</span>{en}</span>
+                <Icon size={16} aria-hidden="true" /><span className="menu-text"><span lang="ja">{ja}</span>{en}</span>
               </NavLink></li>))}</ul>
           </div>))}
       </nav>

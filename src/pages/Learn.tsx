@@ -23,7 +23,7 @@ export function SkillPage() {
   const nextId = data.lessons.find((l) => !l.done)?.id
   const sections = [...new Set(data.lessons.map((l) => l.section))]
   return (
-    <div data-track="language" className="nx-stack" style={{ gap: 32 }}>
+    <div data-track="language" className="nx-stack" style={{ gap: 23 }}>
       <div className="nx-row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><Tile text={data.kanji} track="language" /><PageHead title={data.en} ja={data.ja}>{data.about}</PageHead></div>
       <Progress done={data.lessons.filter((l) => l.done).length} total={data.lessons.length} label="Lessons finished" />
       {skill === 'n5' && <Notice>The real JLPT N5 has three parts: vocabulary (20 minutes), grammar and reading (40 minutes), and listening (about 30 minutes). You need 80 of 180 points, with at least 38 of 120 for language and reading and 19 of 60 for listening. The JLPT does not publish an official word or kanji list, so this course follows what beginner books usually teach. Check <a href="https://www.jlpt.jp/e/" target="_blank" rel="noreferrer">jlpt.jp</a> for the current rules.</Notice>}
@@ -33,7 +33,7 @@ export function SkillPage() {
           <section key={name} className="nx-card">
             {sections.length > 1 && <div className="section-head"><h2>{name}</h2><span className="nx-muted">{rows.filter((l) => l.done).length} of {rows.length} finished</span></div>}
             <ul className="nx-list">{rows.map((l, i) => (
-              <li key={l.id}><span className="nx-muted" style={{ minWidth: 24 }}>{i + 1}</span><div><strong>{l.title}</strong><span className="nx-small nx-muted">{l.summary}</span></div>
+              <li key={l.id}><span className="nx-muted" style={{ minWidth: 17 }}>{i + 1}</span><div><strong>{l.title}</strong><span className="nx-small nx-muted">{l.summary}</span></div>
                 <div className="nx-row">{l.done && <span className="nx-badge nx-badge--correct">Done</span>}
                   <Link className={`nx-btn${l.id === nextId ? '' : ' nx-btn--outline'}`} to={`/lessons/${l.id}`} aria-label={`${l.done ? 'Study again' : 'Start'}: ${l.title}`}>{l.done ? 'Again' : 'Start'}</Link></div></li>))}
             </ul>
@@ -110,10 +110,10 @@ export function ModulePage() {
           <Progress done={data.finished} total={6} label="Units finished" />
           <section className="nx-card"><ul className="nx-list">
             {data.units.map((u, i) => (
-              <li key={u.id}><span className="nx-muted" style={{ minWidth: 24 }}>{i + 1}</span><div><strong>{u.title}</strong><span className="nx-small nx-muted">{u.summary}</span></div>
+              <li key={u.id}><span className="nx-muted" style={{ minWidth: 17 }}>{i + 1}</span><div><strong>{u.title}</strong><span className="nx-small nx-muted">{u.summary}</span></div>
                 <div className="nx-row">{u.done && <span className="nx-badge nx-badge--correct">Done</span>}
                   <Link className={`nx-btn${u.id === nextUnit ? '' : ' nx-btn--outline'}`} to={`/lessons/${u.id}`} aria-label={`${u.done ? 'Study again' : 'Start'}: ${u.title}`}>{u.done ? 'Again' : 'Start'}</Link></div></li>))}
-            <li><span className="nx-muted" style={{ minWidth: 24 }}>6</span><div><strong>Mock exam and weak areas</strong><span className="nx-small nx-muted">{data.mock.questions} questions, {data.mock.minutes} minutes{unlocked ? '' : '. Opens after units 1 to 5'}</span></div>
+            <li><span className="nx-muted" style={{ minWidth: 17 }}>6</span><div><strong>Mock exam and weak areas</strong><span className="nx-small nx-muted">{data.mock.questions} questions, {data.mock.minutes} minutes{unlocked ? '' : '. Opens after units 1 to 5'}</span></div>
               <button className={`nx-btn${unlocked ? '' : ' nx-btn--outline'}`} disabled={!unlocked} onClick={() => void start()}>{open ? 'Continue' : 'Start'}</button></li>
           </ul><ErrorText>{fault}</ErrorText></section>
           <GetCertificate data={data} />
@@ -123,7 +123,7 @@ export function ModulePage() {
               <div className="section-head"><h2>My mock exams</h2>{data.readyToBook && <span className="nx-badge nx-badge--correct">Ready to book</span>}</div>
               <ul className="nx-list">{data.mocks.filter((m) => m.submittedAt).map((m) => (
                 <li key={m.id}><b className="nx-figure">{m.score}%</b><span className="nx-muted">{dayName(m.submittedAt!)}</span><Link to={`/mocks/${m.id}`}>See answers</Link></li>))}</ul>
-              <p className="nx-small nx-muted" style={{ marginTop: 16 }}>School target before you book: 80% on two mock exams in a row, with no weak topic in this module. This is not an official rule.</p>
+              <p className="nx-small nx-muted" style={{ marginTop: 12 }}>School target before you book: 80% on two mock exams in a row, with no weak topic in this module. This is not an official rule.</p>
             </section>
           )}
         </>
