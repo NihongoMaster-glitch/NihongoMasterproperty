@@ -1,13 +1,12 @@
-import type { Block, Lesson, Question, SkillId } from '../types.ts'
-import { makeLesson, makeQuestion, readingQuestions, wordCards, wordQuestions, words } from '../build.ts'
+import type { Block, Lesson, SkillId } from '../types.ts'
+import { makeLesson, readingQuestions, wordCards, wordQuestions, words } from '../build.ts'
 import { kanjiRows } from '../kanji-rows.ts'
-import { N5_GRAMMAR, type Q } from './grammar.ts'
+import { ask } from './ask.ts'
+import { N5_GRAMMAR } from './grammar.ts'
 import { N5_LISTENING, N5_READING, N5_SPEAKING, N5_WRITING } from './practice.ts'
 import { N5_ADJECTIVES, N5_KANJI, N5_VERBS, N5_VOCABULARY } from './words.ts'
 
 const L = (skill: SkillId, n: string, l: Parameters<typeof makeLesson>[3]): Lesson => ({ ...makeLesson(`${skill}.n5-${n}`, 'language', skill, l), level: 'N5' })
-const ask = (id: string, topic: string, [jp, en, options, why]: Q): Question =>
-  makeQuestion(id, [topic, jp, en, options.split(' / ').map((o): [string, string] => { const [j, e = ''] = o.split(' = '); return [j, e] }), why])
 
 const kanji = N5_KANJI.map(([n, title, rows]) => {
   const items = kanjiRows(rows), ws = items.flatMap((k) => k.words)

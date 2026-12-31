@@ -423,3 +423,7 @@ div.certificate-tools { display: flex; flex-wrap: wrap; justify-content: space-b
 
 /* Fingers need bigger targets than a mouse, and phones zoom the page when a field has text under 16px. */
 @media (pointer: coarse) { :root { --tap-target: 40px; } .nx .nx-input, .nx input, .nx select, .nx textarea { font-size: 16px; } }
+
+/* A text, message or notice above a practice test question. */
+.test-passage { border: 1px solid var(--control-line); border-radius: var(--radius-sm); padding: var(--space-4) var(--space-5); }
+.nx u { text-decoration-thickness: 2px; text-underline-offset: 4px; }

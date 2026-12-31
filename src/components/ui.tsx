@@ -2,13 +2,14 @@ import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttri
 import { useUser } from '../session.tsx'
 import type { Track } from '../api.ts'
 
-/** Shows {漢字|かんじ} with or without its reading, as the student has chosen. */
+/** Shows {漢字|かんじ} with or without its reading, as the student has chosen. [漢字] is underlined and never has a reading. */
 export function Jp({ text, always = false }: { text: string; always?: boolean }) {
   const { furigana } = useUser()
-  const parts = text.split(/(\{[^}]+\})/)
+  const parts = text.split(/(\{[^}]+\}|\[[^\]]+\])/)
   return (
     <span lang="ja">
       {parts.map((p, i) => {
+        if (p.startsWith('[')) return <u key={i}>{p.slice(1, -1)}</u>
         const m = /^\{([^|]+)\|([^}]+)\}$/.exec(p)
         if (!m) return p
         return furigana || always ? <ruby key={i}>{m[1]}<rp>(</rp><rt>{m[2]}</rt><rp>)</rp></ruby> : m[1]

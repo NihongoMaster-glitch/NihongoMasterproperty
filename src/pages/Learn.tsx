@@ -4,6 +4,7 @@ import { api, message, type ModuleProgress, type SkillProgress } from '../api.ts
 import { ModuleCard, SkillCard } from '../components/cards.tsx'
 import { LessonIndex } from '../components/LessonIndex.tsx'
 import { ErrorText, LevelBadge, Loading, Notice, PageHead, Progress, Tile } from '../components/ui.tsx'
+import { N5Tests } from './N5Test.tsx'
 import { dayName } from '../format.ts'
 import { useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
@@ -27,6 +28,7 @@ export function SkillPage() {
       <div className="nx-row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><Tile text={data.kanji} track="language" /><PageHead title={data.en} ja={data.ja}>{data.about}</PageHead></div>
       <Progress done={data.lessons.filter((l) => l.done).length} total={data.lessons.length} label="Lessons finished" />
       {skill === 'n5' && <Notice>The real JLPT N5 has three parts: vocabulary (20 minutes), grammar and reading (40 minutes), and listening (about 30 minutes). You need 80 of 180 points, with at least 38 of 120 for language and reading and 19 of 60 for listening. The JLPT does not publish an official word or kanji list, so this course follows what beginner books usually teach. Check <a href="https://www.jlpt.jp/e/" target="_blank" rel="noreferrer">jlpt.jp</a> for the current rules.</Notice>}
+      {skill === 'n5' && <N5Tests />}
       {sections.map((name) => {
         const rows = data.lessons.filter((l) => l.section === name)
         return (

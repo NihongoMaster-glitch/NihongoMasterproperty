@@ -10,6 +10,7 @@ import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
 import { CERTIFICATE_SCORE, certificatesOf, earned, findCertificate, issue } from './certificates.ts'
 import type { SendMail } from './mail.ts'
+import { n5TestRoutes, n5TestsOf } from './n5-tests.ts'
 import { documentsOf, examsOf, openReceipts, paidItems, profileOf, purchasesOf, readPayDetails, recordRoutes, savePayDetails, type ReceiptEvents } from './records.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
@@ -86,7 +87,8 @@ function report(c: Ctx, userId: number) {
     .flatMap((r) => { const l = lessonLabel(r.lesson_id); return l ? [{ at: r.at, track: l.track, title: l.title, detail: l.group }] : [] })
   const mocks = (c.db.prepare('SELECT module_id, submitted_at at, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 20').all(userId) as { module_id: string; at: number; score: number }[])
     .map((r) => { const m = moduleInfo(r.module_id)!; return { at: r.at, track: 'skills', title: `Mock exam: ${r.score}%`, detail: `SSW ${m.level} ${m.name}` } })
-  return { answers: reportAnswers(c.db, userId, c.now), milestones: [...lessons, ...mocks].sort((a, b) => a.at - b.at) }
+  const n5 = n5TestsOf(c.db, userId).map((t) => ({ at: t.submittedAt, track: 'language', title: `N5 practice test ${t.paper}: ${t.total} points`, detail: 'JLPT N5' }))
+  return { answers: reportAnswers(c.db, userId, c.now), milestones: [...lessons, ...mocks, ...n5].sort((a, b) => a.at - b.at) }
 }
 
 function finishMock(c: Ctx, row: MockRow) {
@@ -143,6 +145,7 @@ function personalData(db: Db, files: Db, id: number) {
     answers: all(`SELECT topic, correct, ${date('at')} AS at FROM answers WHERE user_id = ? ORDER BY id`),
     reviewCards: all(`SELECT card_id AS card, box, reviews, ${date('due')} AS due FROM cards WHERE user_id = ?`),
     mockExams: all(`SELECT module_id AS module, score, ${date('started_at')} AS startedAt, ${date('submitted_at')} AS finishedAt FROM mocks WHERE user_id = ? ORDER BY id`),
+    n5PracticeTests: n5TestsOf(db, id).map(({ submittedAt, ...t }) => ({ ...t, finishedAt: new Date(submittedAt).toISOString() })),
     certificates: certificatesOf(db, id),
     writing: all(`SELECT lesson_id AS lesson, body, ${date('at')} AS at, feedback FROM submissions WHERE user_id = ? ORDER BY id`),
     activity: all(`SELECT title, detail, ${date('at')} AS at FROM activity WHERE user_id = ? ORDER BY id`),
@@ -434,7 +437,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const done = doneLessons(c.db, u.id)
       return { ...me(u), certificates: certificatesOf(c.db, u.id), paid: paidItems(c.db, u.id), receipts: openReceipts(c.db, files, u.id), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
         activity: c.db.prepare('SELECT id, track, title, detail, at FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(u.id),
-        mocks: c.db.prepare('SELECT id, module_id moduleId, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 10').all(u.id) }
+        mocks: c.db.prepare('SELECT id, module_id moduleId, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 10').all(u.id), n5Tests: n5TestsOf(c.db, u.id) }
     }],
     ['GET', /^\/api\/staff\/students\/(\d+)\/report$/, 'staff', (c) => { const u = student(c, c.params[0]); return { name: u.name, ...report(c, u.id) } }],
     ['POST', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
@@ -499,6 +502,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const r = c.db.prepare('UPDATE submissions SET feedback = ?, feedback_at = ? WHERE id = ?').run(text(c.body.feedback, 'Your feedback', 2000), c.now, idOf(c.params[0]))
       return r.changes ? { ok: true } : fail(404, 'Writing not found.')
     }],
+    ...n5TestRoutes,
     ...recordRoutes(files, student, receiptEvents(alerts)),
   ]
 }

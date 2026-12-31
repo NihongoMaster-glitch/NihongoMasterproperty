@@ -10,6 +10,8 @@ export function QuestionCard({ q, choice, onChoose, result, showEnglish = true, 
 }) {
   return (
     <>
+    {q.task && <p className="nx-muted">{q.task}</p>}
+    {q.passage && <div className="test-passage">{q.passage.map((l) => <p key={l} className="nx-jp"><Jp text={l} /></p>)}{showEnglish && q.passageEn && <details><summary>Show English</summary><p className="nx-muted">{q.passageEn}</p></details>}</div>}
     {q.audio && <Heard lines={q.audio} open={!onChoose || !!result} />}
     <fieldset className="nx-quiz">
       <legend className="nx-quiz__q"><Jp text={q.jp} />{showEnglish && q.en && <span className="nx-small nx-muted" style={{ display: 'block', fontWeight: 400 }}>{q.en}</span>}</legend>

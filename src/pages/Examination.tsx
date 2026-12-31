@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, message, type ModuleProgress, type OfficialExam } from '../api.ts'
 import { ErrorText, Field, LevelBadge, Loading, PageHead, Select, Tile } from '../components/ui.tsx'
 import { dayName, formatDay } from '../format.ts'
+import { N5Tests } from './N5Test.tsx'
 import { useLoad } from '../useLoad.ts'
 
 export const EXAM_STATUS = { planned: ['', 'Planned'], waiting: ['nx-badge--review', 'Waiting for result'], passed: ['nx-badge--correct', 'Passed'], failed: ['nx-badge--review', 'Not passed'] } as const
@@ -19,6 +20,7 @@ export function Examination() {
         <h2>Mock exams</h2>
         {!data ? <Loading error={error} retry={reload} /> : data.modules.length ? data.modules.map((m) => <ModuleExams key={m.id} m={m} />) : <p className="nx-muted">Your job category appears here after staff open it for you.</p>}
       </section>
+      <N5Tests />
       <OfficialExams />
     </>
   )
