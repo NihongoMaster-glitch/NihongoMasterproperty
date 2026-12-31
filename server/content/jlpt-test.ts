@@ -60,7 +60,8 @@ function build<T extends string>(level: Level, minutes: Minutes, topics: Record<
 }
 
 /** Minutes follow the test guide on jlpt.jp, and `pass` is the pass mark out of 180. */
-export const JLPT_TESTS: Record<Level, { pass: number; papers: PracticeTest[] }> = {
+export type TestLevel = Exclude<Level, 'N3'>
+export const JLPT_TESTS: Record<TestLevel, { pass: number; papers: PracticeTest[] }> = {
   N5: { pass: 80, papers: N5_PAPERS.map((p, i) => build('N5', [20, 40, 30], { P: 'N5 particles', S: 'N5 sentences', V: 'N5 verb forms', A: 'N5 comparing and describing' } satisfies Record<N5Topic, string>, p, i + 1)) },
   N4: { pass: 90, papers: N4_PAPERS.map((p, i) => build('N4', [25, 55, 35], { V: 'N4 verb forms', S: 'N4 sentences', C: 'N4 conditions and reasons', G: 'N4 giving and respect', R: 'N4 guessing and reporting' } satisfies Record<N4Topic, string>, p, i + 1)) },
 }

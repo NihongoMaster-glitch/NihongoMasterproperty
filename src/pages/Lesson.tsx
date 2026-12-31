@@ -11,7 +11,7 @@ import { useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 
 interface LessonData {
-  id: string; title: string; track: Track; group: string; label: string; level: 'N5' | 'N4' | null; blocks: Block[]; questions: Question[]; cards: number
+  id: string; title: string; track: Track; group: string; label: string; level: 'N5' | 'N4' | 'N3' | null; blocks: Block[]; questions: Question[]; cards: number
   position: number; total: number; next: string | null; done: boolean; submission: { body: string; at: number; feedback: string | null } | null
 }
 

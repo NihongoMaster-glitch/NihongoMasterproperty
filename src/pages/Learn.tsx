@@ -12,23 +12,27 @@ import { useLoad } from '../useLoad.ts'
 const COURSES = [
   ['N5', 'Ten steps with words, kanji, grammar, reading and listening for beginners.'],
   ['N4', 'Ten steps for after N5: new verb forms, longer texts and polite speech.'],
+  ['N3', 'Ten steps for after N4: 365 more kanji, longer texts and natural speech.'],
 ]
+const FIRST = (level: string) => `This course uses the words and grammar of the ${level} course, so finish ${level} first if you can.`
+const TWO = 'at least 38 of 120 for language and reading and 19 of 60 for listening'
 /** From the test guide and pass marks on jlpt.jp. */
-const JLPT: Record<string, { minutes: [number, number, number]; pass: number; first?: string }> = {
-  n5: { minutes: [20, 40, 30], pass: 80 },
-  n4: { minutes: [25, 55, 35], pass: 90, first: 'This course uses the words and grammar of the N5 course, so finish N5 first if you can.' },
+const JLPT: Record<string, { minutes: [number, number, number]; pass: number; least: string; first?: string }> = {
+  n5: { minutes: [20, 40, 30], pass: 80, least: TWO },
+  n4: { minutes: [25, 55, 35], pass: 90, least: TWO, first: FIRST('N5') },
+  n3: { minutes: [30, 70, 40], pass: 95, least: 'at least 19 of 60 each for language, reading and listening', first: FIRST('N4') },
 }
 
 function JlptNotice({ level }: { level: string }) {
-  const { minutes: [words, reading, listening], pass, first } = JLPT[level]
-  return <Notice>{first && `${first} `}The real JLPT {level.toUpperCase()} has three parts: vocabulary ({words} minutes), grammar and reading ({reading} minutes), and listening ({listening} minutes). You need {pass} of 180 points, with at least 38 of 120 for language and reading and 19 of 60 for listening. The JLPT does not publish an official word or kanji list, so this course follows what books for this level usually teach. Check <a href="https://www.jlpt.jp/e/" target="_blank" rel="noreferrer">jlpt.jp</a> for the current rules.</Notice>
+  const { minutes: [words, reading, listening], pass, least, first } = JLPT[level]
+  return <Notice>{first && `${first} `}The real JLPT {level.toUpperCase()} has three parts: vocabulary ({words} minutes), grammar and reading ({reading} minutes), and listening ({listening} minutes). You need {pass} of 180 points, with {least}. The JLPT does not publish an official word or kanji list, so this course follows what books for this level usually teach. Check <a href="https://www.jlpt.jp/e/" target="_blank" rel="noreferrer">jlpt.jp</a> for the current rules.</Notice>
 }
 
 export function LanguageIndex() {
   const { data, error, reload } = useLoad<{ language: SkillProgress[] }>('/dashboard')
   if (!data) return <Loading error={error} retry={reload} />
   return <><PageHead title="My Language Learning" />
-    <div className="grid-2">{COURSES.map(([level, about]) => (
+    <div className="grid-3">{COURSES.map(([level, about]) => (
       <section key={level} className="nx-card n5-card" data-track="language"><Tile text={level} track="language" /><div><h2>JLPT {level} course</h2><p className="nx-muted">{about}</p></div><Link className="nx-btn" to={`/language/${level.toLowerCase()}`}>Open {level} course</Link></section>))}
     </div>
     <div className="grid-3">{data.language.map((s) => <SkillCard key={s.id} s={s} />)}</div><LessonIndex track="language" title="All language lessons" noun="lesson" groupName="Skill" /></>
