@@ -26,7 +26,7 @@ export function makeQuestion(id: string, raw: RawQuestion): Question {
   const [topic, jp, en, opts, why] = raw
   const right = opts[0]
   const options = seededOrder(opts, id)
-  return { id, topic, jp, en, why, options: options.map(([j, e]) => ({ jp: j, en: e })), answer: options.indexOf(right) }
+  return { id, topic, jp, en, why: plain(why), options: options.map(([j, e]) => ({ jp: j, en: e })), answer: options.indexOf(right) }
 }
 
 function pick(word: Word, pool: Word[], id: string, field: 'en' | 'reading') {

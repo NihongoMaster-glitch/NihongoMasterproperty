@@ -118,6 +118,10 @@ for (const [level, course, heardId, kanjiId] of [['N5', N5_COURSE, 'listen-numbe
   assert.equal((await c.get(`/api/language/${key}`)).body.lessons[0].done, true)
 })
 
+test('content: explanations never show the code for readings', () => {
+  for (const l of LESSONS) for (const q of l.questions) assert.ok(!/\{[^}]*\|/.test(q.why), `${q.id}: ${q.why}`)
+})
+
 test('content: the JLPT practice tests are complete, new and readable', () => {
   const bare = (s: string) => /[一-龥々]/.test(s.replace(/\[[^\]]+\]/g, '').replace(/\{[^|}]+\|[ぁ-んー]+\}/g, ''))
   const seen = new Set(LESSONS.flatMap((l) => l.questions.map((q) => q.jp + (q.audio ?? []).join(''))))
