@@ -75,6 +75,9 @@ CREATE TABLE IF NOT EXISTS purchases (
   reference TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('paid','waiting','refunded')), created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS purchases_user ON purchases (user_id);
+CREATE TABLE IF NOT EXISTS pay_details (
+  method TEXT PRIMARY KEY, bank TEXT NOT NULL, name TEXT NOT NULL, number TEXT NOT NULL, changed_by TEXT NOT NULL, changed_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS prices (
   module_id TEXT PRIMARY KEY, amount INTEGER NOT NULL, currency TEXT NOT NULL, note TEXT NOT NULL
 );

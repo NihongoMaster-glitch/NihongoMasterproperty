@@ -377,3 +377,11 @@ ol.pay-steps { display: grid; gap: var(--space-3); counter-reset: pay; }
 .receipts strong, .receipts strong + span { display: block; }
 @media (max-width: 760px) { .receipts > li { flex-direction: column; } }
 @media (max-width: 760px) { .nx .to-check > li { grid-template-columns: minmax(0, 1fr); justify-items: start; gap: var(--space-2); overflow-wrap: anywhere; } }
+
+/* Where to pay */
+.pay-way { border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-4); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--space-4); min-width: 0; }
+.pay-way legend { font-weight: 700; padding: 0 0 var(--space-2); }
+.pay-to { display: grid; gap: var(--space-3); max-width: 560px; }
+.pay-to > li { border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); padding: var(--space-4); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-3); overflow-wrap: anywhere; }
+.pay-to b { display: block; font-size: 20px; color: var(--heading); }
+.pay-to span { display: block; }

@@ -65,3 +65,7 @@ A change merged on GitHub goes online by itself after its checks pass. The site 
 - Decide who answers deletion requests. They appear at the top of the Students page.
 - Have the exam modules checked by someone who works in each job.
 - Decide who approves accounts and answers password requests. The site does not send email yet.
+
+## Payment details
+
+Before students join, sign in as staff, open **Books and prices** and fill in **Payment details** (GCash, bank or both). Saving needs your staff password. Only students with an account, and staff, can see them. Send a small test payment to check the numbers.

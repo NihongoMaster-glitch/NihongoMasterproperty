@@ -7,7 +7,7 @@ import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
 import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
-import { documentsOf, examsOf, openReceipts, paidItems, profileOf, purchasesOf, recordRoutes } from './records.ts'
+import { documentsOf, examsOf, openReceipts, paidItems, profileOf, purchasesOf, readPayDetails, recordRoutes, savePayDetails } from './records.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
 import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics, lessonIndex, reportAnswers } from './study.ts'
@@ -212,6 +212,17 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       if (!(await checkPassword(String(c.body.current ?? '').slice(0, 200), row.password))) fail(400, 'Your current password is not right.')
       c.db.prepare('UPDATE users SET password = ?, must_change = 0 WHERE id = ?').run(await hashPassword(next), c.user.id)
       setCookie(c.res, startSession(c.db, c.user.id, c.now))
+      return { ok: true }
+    }],
+
+    // Changing where money goes needs the password again, so an open staff screen is not enough.
+    ['POST', /^\/api\/staff\/pay-details$/, 'staff', async (c) => {
+      const rows = readPayDetails(c.body), key = `pay:${c.user.id}`
+      if (limit.login.blocked(key, c.now)) fail(429, 'Too many tries. Wait 15 minutes, then try again.')
+      const row = c.db.prepare('SELECT password FROM users WHERE id = ?').get(c.user.id) as { password: string }
+      if (!(await checkPassword(String(c.body.password ?? '').slice(0, 200), row.password))) { limit.login.add(key, c.now); fail(400, 'Your password is not right. Nothing is changed.') }
+      limit.login.clear(key)
+      savePayDetails(c.db, rows, c.user.name, c.now)
       return { ok: true }
     }],
 

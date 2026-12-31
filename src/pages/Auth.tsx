@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, message, type Book, type User } from '../api.ts'
-import { HowToPay } from '../components/HowToPay.tsx'
+import { PayHere } from '../components/HowToPay.tsx'
 import { SendReceipt } from '../components/SendReceipt.tsx'
 import { ErrorText, Field, Loading, Notice, Select } from '../components/ui.tsx'
 import { parseModuleId } from '../../server/content/categories.ts'
@@ -110,7 +110,7 @@ export function Register() {
 
 function PayForBook({ id, onOpen }: { id: string; onOpen: () => void }) {
   const { data, error, reload } = useLoad<Book>(`/books/${id}`)
-  return <section className="nx-stack"><h2>How to pay</h2>{data ? <HowToPay price={data.price} joined /> : <Loading error={error} retry={reload} />}<SendReceipt id={id} onOpen={onOpen} /></section>
+  return <section className="nx-stack"><h2>How to pay</h2>{data ? <PayHere price={data.price} /> : <Loading error={error} retry={reload} />}<SendReceipt id={id} onOpen={onOpen} /></section>
 }
 
 export function Waiting() {

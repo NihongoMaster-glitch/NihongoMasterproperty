@@ -564,3 +564,28 @@ test('an older file store gets the receipt columns and keeps its files', () => {
   again.close()
   rmSync(dir, { recursive: true })
 })
+
+test('payment details: only students with an account see them, and changing them needs the staff password', async () => {
+  const c = client(), path = '/api/staff/pay-details'
+  await c.post('/api/register', form('details@example.com'))
+  const gcash = { number: '+63 900-000 0000', name: 'Test School' }, bank = { bank: 'Test Bank', number: '0000-1111-22', name: 'Test School' }
+  const boss = client(), password = 'a staff password here'
+  db.prepare("INSERT INTO users (name, email, password, role, status, created_at) VALUES ('Pay Staff', 'paystaff@example.com', ?, 'staff', 'active', 0)").run(await hashPassword(password))
+  assert.equal((await boss.post('/api/login', { email: 'paystaff@example.com', password })).status, 200)
+  assert.equal((await c.post(path, { gcash, bank, password: 'correct horse battery' })).status, 403)
+  assert.equal((await boss.post(path, { gcash, bank })).status, 400)
+  assert.equal((await boss.post(path, { gcash, bank, password: 'wrong' })).status, 400)
+  for (const bad of [{ gcash: { ...gcash, number: '12345' } }, { gcash: { ...gcash, name: '' } }, { gcash, bank: { ...bank, number: 'abc' } }, { gcash, bank: { ...bank, bank: '' } }]) assert.equal((await boss.post(path, { ...bad, password })).status, 400, JSON.stringify(bad))
+  assert.deepEqual((await c.get('/api/pay-details')).body, [], 'nothing is saved by half')
+  assert.equal((await boss.post(path, { gcash, bank, password })).status, 200)
+  assert.deepEqual((await c.get('/api/pay-details')).body, [{ method: 'GCash', bank: '', name: 'Test School', number: '0900 000 0000' }, { method: 'Bank transfer', ...bank }])
+  assert.equal((await client().get('/api/pay-details')).status, 401)
+  assert.equal((await c.get(path)).status, 403)
+  assert.equal((await boss.get(path)).body[0].changedBy, 'Pay Staff')
+  assert.ok(!JSON.stringify((await client().get('/api/books/ssw1-agriculture')).body).includes('0900'))
+  assert.equal((await boss.post(path, { gcash, bank: { number: '' }, password })).status, 200)
+  assert.equal((await c.get('/api/pay-details')).body.length, 1)
+  let last = 0
+  for (let i = 0; i < 30 && last !== 429; i++) last = (await boss.post(path, { gcash, password: 'guess' })).status
+  assert.equal(last, 429)
+})

@@ -2,7 +2,7 @@ import { useLayoutEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { moduleId, parseModuleId, type Category } from '../../server/content/categories.ts'
 import type { Book } from '../api.ts'
-import { HowToPay, PAY_WITH } from '../components/HowToPay.tsx'
+import { HowToPay, PAY_WITH, PayHere } from '../components/HowToPay.tsx'
 import { SendReceipt } from '../components/SendReceipt.tsx'
 import { Loading } from '../components/ui.tsx'
 import { money, plural } from '../format.ts'
@@ -89,7 +89,7 @@ function Details({ id, level, category, signedIn, canSend }: { id: string; level
             <dl className="book-activities">{ACTIVITIES.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
             <p className="nx-small nx-muted">This is a review book by Nexora Academy. It is not the official exam, and the mock exam uses the school’s own format. Lessons open after staff confirm your payment.</p>
           </section>
-          <section className="book-section"><h2>How to pay</h2><HowToPay price={data.price} joined={canSend} />{canSend && <SendReceipt id={id} />}</section>
+          <section className="book-section"><h2>How to pay</h2>{canSend ? <><PayHere price={data.price} /><SendReceipt id={id} /></> : <HowToPay price={data.price} />}</section>
         </>
       )}
     </>

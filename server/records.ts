@@ -37,6 +37,34 @@ function cents(v: unknown) {
   return Math.round(Number(v) * 100)
 }
 
+/** Where students pay. Shown only to signed-in students and staff. */
+export const payDetailsOf = (db: Db) => db.prepare('SELECT method, bank, name, number, changed_by changedBy, changed_at changedAt FROM pay_details ORDER BY method DESC').all() as unknown as { method: string; bank: string; name: string; number: string; changedBy: string; changedAt: number }[]
+
+interface PayEntry { bank?: unknown; name?: unknown; number?: unknown }
+/** Checks both ways to pay first, so nothing is saved by half. An empty number means that way is not offered. */
+export function readPayDetails(body: Record<string, unknown>) {
+  const part = (v: unknown) => (v && typeof v === 'object' ? v : {}) as PayEntry
+  const gcash = part(body.gcash), bank = part(body.bank)
+  const rows: { method: string; bank: string; name: string; number: string }[] = []
+  const mobile = String(gcash.number ?? '').replace(/[\s-]/g, '').replace(/^\+?63(?=9)/, '0')
+  if (mobile) {
+    if (!/^09\d{9}$/.test(mobile)) fail(400, 'Enter the GCash number as 11 digits, like 09XX XXX XXXX.')
+    rows.push({ method: 'GCash', bank: '', name: text(gcash.name, 'The GCash account name', 100), number: mobile.replace(/(\d{4})(\d{3})(\d{4})/, '$1 $2 $3') })
+  }
+  const account = String(bank.number ?? '').trim()
+  if (account) {
+    if (!/^\d[\d -]{4,28}\d$/.test(account)) fail(400, 'Enter the bank account number with digits only.')
+    rows.push({ method: 'Bank transfer', bank: text(bank.bank, 'The bank name', 100), name: text(bank.name, 'The bank account name', 100), number: account })
+  }
+  return rows
+}
+export function savePayDetails(db: Db, rows: ReturnType<typeof readPayDetails>, by: string, now: number) {
+  transaction(db, () => {
+    db.prepare('DELETE FROM pay_details').run()
+    for (const r of rows) db.prepare('INSERT INTO pay_details VALUES (?, ?, ?, ?, ?, ?)').run(r.method, r.bank, r.name, r.number, by, now)
+  })
+}
+
 interface PriceRow { moduleId: string; amount: number; currency: string; note: string }
 const pricesOf = (db: Db) => (db.prepare('SELECT module_id moduleId, amount, currency, note FROM prices').all() as unknown as PriceRow[]).map((p) => ({ ...p, amount: p.amount / 100 }))
 
@@ -121,6 +149,8 @@ export function recordRoutes(files: Db, student: (c: Ctx, id: string) => { id: n
   const ok = { ok: true }
   return [
     ['GET', /^\/api\/books\/([a-z0-9-]+)$/, 'public', (c) => bookView(c.db, c.params[0])],
+    ['GET', /^\/api\/pay-details$/, 'joining', (c) => payDetailsOf(c.db).map(({ method, bank, name, number }) => ({ method, bank, name, number }))],
+    ['GET', /^\/api\/staff\/pay-details$/, 'staff', (c) => payDetailsOf(c.db)],
     ['GET', /^\/api\/staff\/prices$/, 'staff', (c) => pricesOf(c.db)],
     ['POST', /^\/api\/staff\/prices\/([a-z0-9-]+)$/, 'staff', (c) => {
       const id = c.params[0]
