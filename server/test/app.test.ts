@@ -11,7 +11,7 @@ import { hashPassword } from '../auth.ts'
 import { CATEGORIES, moduleId } from '../content/categories.ts'
 import { N4_COURSE } from '../content/n4/index.ts'
 import { N5_COURSE } from '../content/n5/index.ts'
-import { N5_TESTS, points } from '../content/n5/tests.ts'
+import { JLPT_TESTS, points } from '../content/jlpt-test.ts'
 import { lessonById, LESSONS, MODULES, mockPool, moduleById, questionById } from '../content/index.ts'
 import { backupDaily, openDb, openFiles, type Db } from '../db.ts'
 import { brevoMailer, type Mail } from '../mail.ts'
@@ -117,38 +117,40 @@ for (const [level, course, heardId, kanjiId] of [['N5', N5_COURSE, 'listen-numbe
   assert.equal((await c.get(`/api/language/${key}`)).body.lessons[0].done, true)
 })
 
-test('content: the N5 practice tests are complete, new and readable', () => {
+test('content: the JLPT practice tests are complete, new and readable', () => {
   const bare = (s: string) => /[一-龥々]/.test(s.replace(/\[[^\]]+\]/g, '').replace(/\{[^|}]+\|[ぁ-んー]+\}/g, ''))
   const seen = new Set(LESSONS.flatMap((l) => l.questions.map((q) => q.jp + (q.audio ?? []).join(''))))
   const topics = new Set(LESSONS.flatMap((l) => l.questions.map((q) => q.topic)))
-  for (const t of N5_TESTS) {
-    assert.deepEqual(t.parts.map((p) => [p.questions.length, p.minutes]), [[21, 20], [22, 40], [24, 30]])
+  const shape = { N5: [[21, 20], [22, 40], [24, 30]], N4: [[28, 25], [29, 55], [28, 35]] }
+  for (const level of ['N5', 'N4'] as const) for (const t of JLPT_TESTS[level].papers) {
+    assert.deepEqual(t.parts.map((p) => [p.questions.length, p.minutes]), shape[level])
     for (const q of t.byId.values()) {
       assert.equal(new Set(q.options.map((o) => o.jp)).size, q.spoken ? 3 : 4, q.id)
       assert.ok(q.why && q.en && q.task && topics.has(q.topic), `${q.id} can be explained and practiced`)
       const key = q.jp + (q.passage ?? q.audio ?? []).join('')
-      assert.ok(!seen.has(key) || /[lto]\d$/.test(q.id), `${q.id} is new`)
+      assert.ok(!seen.has(key) || /[ltou]\d$/.test(q.id), `${q.id} is new`)
       seen.add(key)
       // A spelling question shows its options without a reading, because the reading is the question.
       for (const s of [q.jp, ...(/w\d$/.test(q.id) ? [] : q.options.map((o) => o.jp)), ...(q.audio ?? []), ...(q.passage ?? [])]) assert.ok(!bare(s), `${q.id}: ${s}`)
     }
   }
-  assert.deepEqual(points([21, 22, 24], [21, 22, 24]), { reading: 120, listening: 60, total: 180, passed: true })
-  assert.equal(points([21, 22, 7], [21, 22, 24]).passed, false, 'listening alone can fail the test')
-  assert.equal(points([5, 5, 24], [21, 22, 24]).passed, false)
+  assert.deepEqual(points([21, 22, 24], [21, 22, 24], 80), { reading: 120, listening: 60, total: 180, pass: 80, passed: true })
+  assert.equal(points([21, 22, 7], [21, 22, 24], 80).passed, false, 'listening alone can fail the test')
+  assert.equal(points([5, 5, 24], [21, 22, 24], 80).passed, false)
 })
 
-test('N5 practice test: three timed parts, no answers before the end, own results only', async () => {
-  const c = await newStudent('n5test@example.com'), other = await newStudent('n5other@example.com')
-  assert.equal((await c.post('/api/n5-tests', { paper: 3 })).status, 400)
-  const { id } = (await c.post('/api/n5-tests', { paper: 1 })).body
-  assert.equal((await c.post('/api/n5-tests', { paper: 1 })).body.id, id, 'continues')
-  assert.equal((await c.post('/api/n5-tests', { paper: 2 })).status, 409)
-  const path = `/api/n5-tests/${id}`
+for (const level of ['N5', 'N4'] as const) test(`${level} practice test: three timed parts, no answers before the end, own results only`, async () => {
+  const key = level.toLowerCase(), [paper] = JLPT_TESTS[level].papers, size = paper.parts.map((p) => p.questions.length), topic = `${level} reading`, reading = 59, total = 119, before = now
+  const c = await newStudent(`${key}test@example.com`), other = await newStudent(`${key}other@example.com`)
+  assert.equal((await c.post(`/api/jlpt-tests/${key}`, { paper: 3 })).status, 400)
+  const { id } = (await c.post(`/api/jlpt-tests/${key}`, { paper: 1 })).body
+  assert.equal((await c.post(`/api/jlpt-tests/${key}`, { paper: 1 })).body.id, id, 'continues')
+  assert.equal((await c.post(`/api/jlpt-tests/${key}`, { paper: 2 })).status, 409)
+  const path = `/api/jlpt-tests/${id}`
   assert.equal((await other.get(path)).status, 404)
   assert.deepEqual((await c.get(path)).body.questions, [], 'nothing to see before the clock runs')
-  const right = N5_TESTS[0].byId
-  const first = N5_TESTS[0].parts[0].questions[0]
+  const right = paper.byId
+  const first = paper.parts[0].questions[0]
   assert.equal((await c.post(`${path}/answer`, { questionId: first.id, choice: 0 })).status, 409)
   const run = async (part: number, good: boolean) => {
     const v = (await c.post(`${path}/start`, { part })).body
@@ -162,29 +164,30 @@ test('N5 practice test: three timed parts, no answers before the end, own result
     return v
   }
   await run(0, true)
-  assert.equal((await c.post(`${path}/answer`, { questionId: N5_TESTS[0].parts[1].questions[0].id, choice: 0 })).status, 400, 'later parts stay closed')
+  assert.equal((await c.post(`${path}/answer`, { questionId: paper.parts[1].questions[0].id, choice: 0 })).status, 400, 'later parts stay closed')
   assert.equal((await c.post(`${path}/finish`, { part: 0 })).body.part, 1)
   assert.equal((await c.post(`${path}/finish`, { part: 0 })).body.part, 1, 'a second click changes nothing')
   assert.equal((await c.post(`${path}/start`, { part: 0 })).body.running, false)
   await c.post(`${path}/start`, { part: 1 })
   assert.equal((await c.post(`${path}/finish`, { part: 0 })).body.running, true, 'a late click does not close the next part')
-  now += 41 * 60_000
-  await c.post('/api/login', { email: 'n5test@example.com', password: 'correct horse battery' })
+  now += (paper.parts[1].minutes + 1) * 60_000
+  await c.post('/api/login', { email: `${key}test@example.com`, password: 'correct horse battery' })
   const rest = (await c.get(path)).body
   assert.deepEqual([rest.part, rest.running, rest.finished], [2, false, false], 'time closes the part')
   await run(2, true)
   const end = (await c.post(`${path}/finish`, { part: 2 })).body
-  assert.deepEqual(end.parts.map((p: { right: number }) => p.right), [21, 0, 24])
-  assert.deepEqual(end.result, { reading: 59, listening: 60, total: 119, passed: true })
-  assert.ok(end.questions.length === 67 && end.questions[0].why)
-  const list = (await c.get('/api/n5-tests')).body
-  assert.deepEqual([list.open, list.taken.length, list.taken[0].total], [null, 1, 119])
-  assert.ok((await c.get('/api/weak')).body.some((t: { topic: string }) => t.topic === 'N5 reading'))
-  assert.ok((await c.get('/api/weak/practice?topic=N5%20reading')).body.questions.length, 'and it can be practiced')
-  assert.ok((await c.get('/api/report')).body.milestones.some((m: { title: string }) => m.title === 'N5 practice test 1: 119 points'))
+  assert.deepEqual(end.parts.map((p: { right: number }) => p.right), [size[0], 0, size[2]])
+  assert.deepEqual(end.result, { reading, listening: 60, total, pass: JLPT_TESTS[level].pass, passed: true })
+  assert.ok(end.questions.length === paper.byId.size && end.questions[0].why)
+  const list = (await c.get(`/api/jlpt-tests/${key}`)).body
+  assert.deepEqual([list.open, list.taken.length, list.taken[0].total], [null, 1, total])
+  assert.ok((await c.get('/api/weak')).body.some((t: { topic: string }) => t.topic === topic))
+  assert.ok((await c.get(`/api/weak/practice?topic=${encodeURIComponent(topic)}`)).body.questions.length, 'and it can be practiced')
+  assert.ok((await c.get('/api/report')).body.milestones.some((m: { title: string }) => m.title === `${level} practice test 1: ${total} points`))
   await staff.post('/api/login', { email: 'staff@example.com', password: 'staff password 123' })
-  assert.equal((await staff.get(`/api/staff/students/${c.id}`)).body.n5Tests[0].total, 119)
-  assert.equal(db.prepare('SELECT COUNT(*) n FROM n5_tests WHERE user_id = ?').get(other.id)!.n, 0)
+  assert.equal((await staff.get(`/api/staff/students/${c.id}`)).body.jlptTests[0].total, total)
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM jlpt_tests WHERE user_id = ?').get(other.id)!.n, 0)
+  now = before
 })
 
 test('page addresses open the app, and files outside the site stay closed', async () => {

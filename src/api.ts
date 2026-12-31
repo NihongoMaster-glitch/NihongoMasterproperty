@@ -15,7 +15,9 @@ export interface ClassEvent { id: number; title: string; track: Track; link: str
 export interface Topic { topic: string; track: Track; percent: number; answers: number }
 export interface Activity { id: number; track: Track; title: string; detail: string; at: number }
 export interface Question { id: string; topic: string; jp: string; en: string; options: { jp: string; en: string }[]; audio?: string[]; task?: string; passage?: string[]; passageEn?: string }
-export interface N5Score { reading: number; listening: number; total: number; passed: boolean }
+export type Level = 'N5' | 'N4'
+export interface JlptScore { reading: number; listening: number; total: number; pass: number; passed: boolean }
+export interface TakenTest extends JlptScore { id: number; level: Level; paper: number; submittedAt: number }
 
 export interface Entry { title: string; place: string; years: string }
 export interface Profile {

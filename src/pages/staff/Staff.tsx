@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, message, type Activity, type Certificate, type PrivacyInfo, type ModuleInfo, type ModuleProgress, type N5Score, type OpenReceipt, type SkillProgress, type Topic, type Track, type User } from '../../api.ts'
-import { PassBadge } from '../N5Test.tsx'
+import { api, message, type Activity, type Certificate, type PrivacyInfo, type ModuleInfo, type ModuleProgress, type TakenTest, type OpenReceipt, type SkillProgress, type Topic, type Track, type User } from '../../api.ts'
+import { PassBadge } from '../JlptTest.tsx'
 import { ErrorText, Field, Loading, Notice, PageHead, Progress, Select } from '../../components/ui.tsx'
 import { dayName, formatDate, formatTime, groupBy, plural } from '../../format.ts'
 import { useLoad } from '../../useLoad.ts'
@@ -51,7 +51,7 @@ export function Students() {
   )
 }
 
-interface StudentData extends User { n5Tests: (N5Score & { id: number; paper: number; submittedAt: number })[]; certificates: Certificate[]; receipts: OpenReceipt[]; paid: (string | null)[]; modules: ModuleProgress[]; language: SkillProgress[]; weak: Topic[]; activity: Activity[]; mocks: { id: number; moduleId: string; submittedAt: number; score: number }[] }
+interface StudentData extends User { jlptTests: TakenTest[]; certificates: Certificate[]; receipts: OpenReceipt[]; paid: (string | null)[]; modules: ModuleProgress[]; language: SkillProgress[]; weak: Topic[]; activity: Activity[]; mocks: { id: number; moduleId: string; submittedAt: number; score: number }[] }
 
 export function Student() {
   const { id } = useParams()
@@ -115,7 +115,7 @@ function StudentView({ s, options, reload }: { s: StudentData; options: Options;
         <section className="nx-card"><h2 style={{ marginBottom: 12 }}>Weak areas</h2>
           {s.weak.length ? <ul className="nx-list">{s.weak.map((t) => <li key={t.topic}><span className="nx-badge nx-badge--review">{t.percent}%</span><strong>{t.topic}</strong><span /></li>)}</ul> : <p className="nx-muted">None now.</p>}
           {s.mocks.length > 0 && <><h2 style={{ margin: '17px 0 12px' }}>Mock exams</h2><ul className="nx-list">{s.mocks.map((m) => <li key={m.id}><b>{m.score}%</b><span>{(() => { const x = options.modules.find((o) => o.id === m.moduleId); return x ? moduleName(x) : m.moduleId })()}</span><span className="nx-muted">{dayName(m.submittedAt)}</span></li>)}</ul></>}
-          {s.n5Tests.length > 0 && <><h2 style={{ margin: '17px 0 12px' }}>N5 practice tests</h2><ul className="nx-list">{s.n5Tests.map((t) => <li key={t.id}><b>{t.total} of 180</b><span>Test {t.paper} <PassBadge passed={t.passed} /></span><span className="nx-muted">{dayName(t.submittedAt)}</span></li>)}</ul></>}
+          {s.jlptTests.length > 0 && <><h2 style={{ margin: '17px 0 12px' }}>JLPT practice tests</h2><ul className="nx-list">{s.jlptTests.map((t) => <li key={t.id}><b>{t.total} of 180</b><span>{t.level} test {t.paper} <PassBadge passed={t.passed} /></span><span className="nx-muted">{dayName(t.submittedAt)}</span></li>)}</ul></>}
         </section>
         {s.certificates.length > 0 && <Certificates items={s.certificates} name={s.name} reload={reload} />}
         <section className="nx-card"><h2 style={{ marginBottom: 12 }}>Recent activity</h2>

@@ -4,7 +4,7 @@ import { api, message, type ModuleProgress, type SkillProgress } from '../api.ts
 import { ModuleCard, SkillCard } from '../components/cards.tsx'
 import { LessonIndex } from '../components/LessonIndex.tsx'
 import { ErrorText, LevelBadge, Loading, Notice, PageHead, Progress, Tile } from '../components/ui.tsx'
-import { N5Tests } from './N5Test.tsx'
+import { JlptTests } from './JlptTest.tsx'
 import { dayName } from '../format.ts'
 import { useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
@@ -45,7 +45,7 @@ export function SkillPage() {
       <div className="nx-row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><Tile text={data.kanji} track="language" /><PageHead title={data.en} ja={data.ja}>{data.about}</PageHead></div>
       <Progress done={data.lessons.filter((l) => l.done).length} total={data.lessons.length} label="Lessons finished" />
       {skill && skill in JLPT && <JlptNotice level={skill} />}
-      {skill === 'n5' && <N5Tests />}
+      {(skill === 'n5' || skill === 'n4') && <JlptTests key={skill} level={skill === 'n5' ? 'N5' : 'N4'} />}
       {sections.map((name) => {
         const rows = data.lessons.filter((l) => l.section === name)
         return (

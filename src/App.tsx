@@ -11,7 +11,7 @@ import { Dashboard } from './pages/Dashboard.tsx'
 import { LanguageIndex, ModulePage, SkillPage, SkillsIndex } from './pages/Learn.tsx'
 import { Lesson } from './pages/Lesson.tsx'
 import { Mock } from './pages/Mock.tsx'
-import { N5Test } from './pages/N5Test.tsx'
+import { JlptTest } from './pages/JlptTest.tsx'
 import { StaffAssignments, StaffClasses, StaffLessons, StaffWriting, Student, Students } from './pages/staff/Staff.tsx'
 import { ActivityPage, Assignments, DailyReview, Schedule, WeakArea, WeakPractice } from './pages/Study.tsx'
 import { AgreeAgain, Privacy } from './pages/Privacy.tsx'
@@ -78,7 +78,7 @@ export default function App() {
         <Route path="skills/:id" element={<ModulePage />} />
         <Route path="lessons/:id" element={<Lesson />} />
         <Route path="mocks/:id" element={<Mock />} />
-        <Route path="n5-tests/:id" element={<N5Test />} />
+        <Route path="jlpt-tests/:id" element={<JlptTest />} />
         <Route path="account" element={<Account />} />
         <Route path="*" element={<NotFound />} />
       </Route>

@@ -1,18 +1,11 @@
-import type { Q } from '../course.ts'
+import type { Paper } from '../jlpt-test.ts'
 
 // Two practice papers, written for this site. No question is copied from a real test or from the lessons.
 // Questions: [japanese, english, options, why], the right option first. [漢字] is the underlined word and has no reading on purpose.
-type Read = { jp: string[]; en: string; questions: Q[] }
-type Heard = [lines: string[], q: Q]
-/** `P` particles, `S` sentences, `V` verb forms, `A` comparing and describing: the lesson topic to practice after a mistake. */
-type Grammar = ['P' | 'S' | 'V' | 'A', Q]
-export interface Paper {
-  kanji: Q[]; spelling: Q[]; context: Q[]; same: Q[]
-  grammar: Grammar[]; order: Q[]; text: { jp: string[]; en: string; questions: Grammar[] }; short: Read[]; middle: Read; notice: Read
-  task: Heard[]; point: Heard[]; say: Q[]; reply: Q[]
-}
+/** `P` particles, `S` sentences, `V` verb forms, `A` comparing and describing. */
+export type N5Topic = 'P' | 'S' | 'V' | 'A'
 
-const one: Paper = {
+const one: Paper<N5Topic> = {
   kanji: [
     ['{毎朝|まいあさ}、[新聞]を{読|よ}みます。', 'I read the newspaper every morning.', 'しんぶん / しんぷん / しぶん / しんもん', '新聞 is read しんぶん, newspaper.'],
     ['[来週]、{国|くに}へ{帰|かえ}ります。', 'I will go back to my country next week.', 'らいしゅう / らいしゅ / こんしゅう / せんしゅう', '来週 is read らいしゅう, next week. The う makes the sound long.'],
@@ -108,7 +101,7 @@ const one: Paper = {
     ['ここに{座|すわ}ってもいいですか。', 'May I sit here?', 'ええ、どうぞ。 = Yes, please. / ええ、{座|すわ}りました。 = Yes, I sat down. / いいえ、{椅子|いす}です。 = No, it is a chair.', 'どうぞ gives permission.']],
 }
 
-const two: Paper = {
+const two: Paper<N5Topic> = {
   kanji: [
     ['{子|こ}どもが[外]で{遊|あそ}んでいます。', 'Children are playing outside.', 'そと / なか / よこ / まえ', '外 is read そと, outside.'],
     ['[午後]{三時|さんじ}に{来|き}てください。', 'Please come at three in the afternoon.', 'ごご / こご / ごうご / ごぜん', '午後 is ごご, afternoon. 午前 is ごぜん, morning.'],
@@ -204,4 +197,4 @@ const two: Paper = {
     ['お{子|こ}さんは{何歳|なんさい}ですか。', 'How old is your child?', '{五歳|ごさい}です。 = Five years old. / {二人|ふたり}です。 = Two people. / {五月|ごがつ}です。 = It is May.', '何歳 asks the age.']],
 }
 
-export const PAPERS: Paper[] = [one, two]
+export const N5_PAPERS: Paper<N5Topic>[] = [one, two]
