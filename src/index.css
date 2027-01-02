@@ -35,14 +35,6 @@ html { background: var(--bg); }
 .nx-list .nx-btn { white-space: nowrap; }
 .nx-day .nx-class { overflow-wrap: anywhere; }
 
-.auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-.auth__side { background: var(--cover); color: var(--on-brand); padding: var(--space-12); display: grid; align-content: space-between; gap: var(--space-8); }
-.nx .auth__side h1, .nx .auth__side h2 { color: var(--on-brand); }
-.auth__side p { color: var(--on-brand-muted); max-width: 44ch; }
-.auth__kanji { font: 700 clamp(50px, 12vw, 118px)/1 var(--font-display); letter-spacing: .04em; }
-.nx .auth__form .auth__logo { max-width: 272px; height: auto; margin-bottom: var(--space-8); }
-.auth__form { padding: var(--space-12) var(--space-6); display: grid; align-content: center; justify-items: center; }
-.auth__form > * { width: 100%; max-width: 352px; }
 .check { display: grid; grid-template-columns: 17px 1fr; gap: var(--space-3); align-items: start; min-height: var(--tap-target); cursor: pointer; font-size: 12.5px; }
 .check input { width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--skills); }
 
@@ -85,11 +77,6 @@ textarea.nx-input { min-height: 130px; resize: vertical; line-height: 1.8; -webk
   .nx-top__end { gap: var(--space-3); }
   .nx-top .sign-out, .nx-top:has(.menu-button) .top-name { display: none; }
   .nx-list > li > .nx-row { flex-direction: column; gap: 4px; }
-  .auth { grid-template-columns: minmax(0, 1fr); min-height: 0; }
-  .auth__side { order: 1; padding: var(--space-6) var(--space-4); gap: var(--space-3); }
-  .nx .auth__form .auth__logo { max-width: 208px; margin-bottom: var(--space-6); }
-  .auth__kanji { font-size: 31px; }
-  .auth__form { padding: var(--space-6) var(--space-4) var(--space-12); }
   .kanji-block { grid-template-columns: minmax(0, 1fr); }
   .staff-nav { overflow-x: auto; }
 }
@@ -205,13 +192,10 @@ textarea.nx-input { min-height: 130px; resize: vertical; line-height: 1.8; -webk
   .index th:first-child { border-right: 1px solid var(--line); }
 }
 
-/* The logo has white letters, so it always sits on the brand color. */
-.nx .auth__form .auth__logo { background: var(--cover); padding: 13px 16px; border-radius: var(--radius-md); }
 
 /* Staff: on a phone, the buttons for a waiting student go under the name. */
 @media (max-width: 760px) { .nx-list > li:has(> .nx-row) { grid-template-columns: auto minmax(0, 1fr); } .nx-list > li > .nx-row { grid-column: 1 / -1; flex-direction: row; justify-content: flex-end; gap: var(--space-4); } }
 
-/* Landing page. All colours come from tokens.css, except the workplace sign, which keeps its real colours. */
 .land { position: relative; background: var(--surface); min-height: 100vh; }
 .land__band { padding-inline: max(var(--space-4), calc((100% - var(--page-width)) / 2)); }
 .land__hero, .land__foot { background: var(--cover); }
@@ -226,18 +210,8 @@ textarea.nx-input { min-height: 130px; resize: vertical; line-height: 1.8; -webk
 .nx .land__hero h1 { color: var(--on-brand); font-size: clamp(22px, 4.4vw, 36px); line-height: 1.12; }
 .land__hero > .nx-stack { gap: var(--space-6); }
 .land__hero > .nx-stack p { color: var(--on-brand-muted); font-size: 14px; max-width: 42ch; }
-.sign { display: grid; }
-.sign__plate { justify-self: center; width: min(100%, 352px); background: #fff; color: #c4161c; border-radius: 7px; overflow: hidden; text-align: center; box-shadow: 0 0 0 3px #d5dae0, 0 14px 0 -4px #0003; position: relative; z-index: 1; }
-.sign__plate b { display: block; font: 700 clamp(39px, 7.4vw, 64px)/1.35 var(--font-text); white-space: nowrap; padding-bottom: 6px; }
-.sign__band { display: block; height: 19px; background: repeating-linear-gradient(-45deg, #c4161c 0 18px, #fff 18px 36px); border-bottom: 4px solid #c4161c; }
-.sign__ask { background: var(--surface); color: var(--ink); border-radius: var(--radius-lg); padding: calc(var(--space-12) + var(--space-2)) var(--space-5) var(--space-4); margin-top: calc(var(--space-8) * -1); display: grid; gap: var(--space-3); }
-.sign__ask p { min-height: 30px; }
 .land__section { padding-block: calc(var(--space-12) * 1.25); scroll-margin-top: 0; }
 .nx .land__section h2 { font-size: 20px; line-height: 1.25; }
-.land__jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: var(--space-8); }
-.land__jobs > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; padding-block: var(--space-3); border-top: 1px solid var(--line); }
-.land__jobs strong, .land__jobs strong + span { display: block; }
-.land__levels { display: grid; gap: 3px; }
 .land__study { background: var(--surface-2); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-12); }
 .land__skills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-top: var(--space-2) !important; }
 .land__skills > li { display: flex; align-items: center; gap: var(--space-3); font-weight: 700; }
@@ -309,14 +283,6 @@ textarea.nx-input { min-height: 130px; resize: vertical; line-height: 1.8; -webk
 }
 
 /* Search and books on the first page */
-.land__search { max-width: 368px; margin-bottom: var(--space-5); }
-.land__count { margin-bottom: var(--space-3) !important; }
-.land .land__jobs > li { grid-template-columns: minmax(0, 1fr) auto; padding-block: 4px; }
-.nx a.land__job { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: center; padding-block: 4px; color: var(--ink); text-decoration: none; }
-.nx a.land__job:hover strong { text-decoration: underline; }
-.land .land__levels { display: flex; gap: var(--space-1); }
-.nx .land__levels a { min-height: var(--tap-target); display: inline-flex; align-items: center; padding-inline: 2px; text-decoration: none; }
-.nx .land__levels a:hover .nx-badge { outline: 2px solid var(--control-line); outline-offset: 2px; }
 .book-top { background: var(--cover); display: flex; justify-content: space-between; align-items: center; padding-block: var(--space-3); }
 .nx .book-top a { color: var(--on-brand); display: inline-flex; align-items: center; min-height: var(--tap-target); }
 .book-top :focus-visible { outline-color: var(--accent) !important; }
@@ -427,3 +393,124 @@ div.certificate-tools { display: flex; flex-wrap: wrap; justify-content: space-b
 /* A text, message or notice above a practice test question. */
 .test-passage { border: 1px solid var(--control-line); border-radius: var(--radius-sm); padding: var(--space-4) var(--space-5); }
 .nx u { text-decoration-thickness: 2px; text-underline-offset: 4px; }
+
+/* Sign-in, register and waiting pages. The form side is dark in both themes, so it uses the dark values of tokens.css. */
+.auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.auth__side { background: linear-gradient(170deg, #0a5c5c, #04404a 55%, #021923); color: #fff; }
+.auth__panel { position: sticky; top: 0; min-height: 100vh; display: flex; flex-direction: column; }
+.auth__photo { position: relative; }
+.auth__photo > img { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: cover; object-position: top; mask-image: linear-gradient(#000 72%, transparent); }
+.auth__home { position: absolute; left: 7%; top: 7%; width: 31.8%; }
+.nx .auth__logo { display: block; width: 100%; height: auto; }
+.auth__words { flex: 1; display: grid; align-content: start; gap: var(--space-2); padding: 0 var(--space-12) var(--space-6); margin-top: -34px; position: relative; }
+.auth__ja { font: 700 clamp(22px, 3.2vw, 36px)/1.3 var(--font-display); }
+.auth__en { font: 700 clamp(17px, 2.2vw, 25px)/1.3 var(--font-display); }
+.auth__words ul { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); margin-block: var(--space-4) !important; padding: 0; list-style: none; }
+.auth__words li { display: flex; align-items: center; gap: var(--space-3); font-weight: 700; }
+.auth svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; flex: none; }
+.auth__words li svg { color: #2fe3c0; }
+.auth__motto b { display: block; letter-spacing: .06em; }
+.auth__motto::before, .auth__welcome::before { content: ""; display: block; width: 45px; height: 3px; border-radius: 2px; background: #fe8604; margin-bottom: var(--space-2); }
+.auth__welcome::before { width: 64px; background: #0ee3c2; margin-bottom: var(--space-5); }
+.auth__form {
+  --brand: #04404a;
+  --brand-light: #01484c;
+  --brand-deep: #021923;
+  --on-brand: #ffffff;
+  --on-brand-muted: #c9e4e0;
+  --accent: #fe8604;
+  --mint: #00c392;
+  --on-bright: #021923;
+  --bg: #03141b;
+  --surface: #082630;
+  --surface-2: #0f343f;
+  --heading: #eef8f6;
+  --ink: #dbeae8;
+  --muted: #9fb9ba;
+  --line: #1d4550;
+  --control-line: #6f9296;
+  --skills: #4fd8c0;
+  --on-skills: #03141b;
+  --skills-soft: #0b4249;
+  --language: #ffae66;
+  --on-language: #331600;
+  --language-soft: #4a2a10;
+  --menu-title: #fe8604;
+  --chart-skills: #1f9f96;
+  --chart-language: #dd7a1c;
+  --correct: #a3dc86;
+  --correct-soft: #1f3f1c;
+  --review: #ff9db0;
+  --review-soft: #4c1a2a;
+  --notice: #ecd98a;
+  --notice-soft: #37330f;
+  --guide: #2f5a64;
+  --shadow-card: none;
+  --shadow-raised: 0 8px 24px #00000066;
+  --skills: #0ee3c2;
+  color-scheme: dark; background: var(--brand-deep); color: var(--ink);
+  padding: var(--space-12) var(--space-6); display: grid; align-content: center; justify-items: center; gap: var(--space-5);
+}
+.auth__form > * { width: 100%; max-width: 352px; }
+.nx .auth__form .nx-input::placeholder { color: var(--muted); opacity: 1; }
+.nx .auth__form a, .auth__row > button { color: var(--skills); }
+.nx .auth__form .nx-btn:not(.nx-btn--outline) { background: var(--skills); border-color: var(--skills); color: var(--on-skills); }
+.nx .auth__form .nx-btn--outline { color: var(--skills); }
+.nx .auth__welcome h1 { font-size: 27px; line-height: 1.25; }
+.auth__row .check { align-items: center; padding: 0; }
+.auth__password { position: relative; }
+.auth__password .nx-input { padding-right: 48px; }
+.auth__password > button { position: absolute; right: 2px; bottom: 0; width: 44px; height: var(--tap-target); display: grid; place-items: center; background: none; border: 0; color: var(--ink); cursor: pointer; }
+.auth__password svg { width: 21px; height: 21px; }
+.auth__row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 var(--space-4); }
+.auth__row > button { background: none; border: 0; padding: 0; min-height: var(--tap-target); font: inherit; text-decoration: underline; cursor: pointer; }
+.auth__forgot:empty { display: none; }
+.auth__new, .auth__privacy { text-align: center; }
+@media (max-width: 760px) {
+  .auth { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .auth__panel { position: static; min-height: 0; }
+  .auth__home { width: 40%; }
+  .auth__words { padding: 0 var(--space-4) var(--space-4); margin-top: -28px; }
+  .auth__words ul, .auth__motto, .auth__words p.nx-small { display: none; }
+  .auth__form { padding: var(--space-6) var(--space-4) var(--space-12); align-content: start; }
+}
+
+/* First page: the three books, and one book for each job. Book covers keep their own colours in both themes. */
+.land__top nav { display: flex; gap: var(--space-6); margin-inline: var(--space-8) auto; }
+.land__top nav button { background: none; border: 0; padding: 0; min-height: var(--tap-target); font: inherit; color: inherit; cursor: pointer; }
+.land__top nav button:hover { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 6px; }
+.land__hero { background: radial-gradient(60% 75% at 74% 42%, #07706c, transparent), linear-gradient(120deg, #031d27, #04323b 60%, #021923); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.land__books { display: grid; justify-items: center; gap: var(--space-3); text-align: center; }
+.nx .land__books h2 { color: var(--on-brand); font-size: 18px; }
+.land__books h2::after { content: ""; display: block; width: 48px; height: 3px; border-radius: 2px; background: var(--accent); margin: var(--space-2) auto 0; }
+.land__books img { width: 100%; height: auto; mask-image: linear-gradient(90deg, transparent, #000 10% 92%, transparent), linear-gradient(transparent, #000 4% 84%, transparent); mask-composite: intersect; }
+.land__books p span { color: var(--accent); margin-inline: var(--space-1); }
+.land__eyebrow { font-weight: 700; color: var(--heading); }
+.land__eyebrow::after { content: ""; display: block; width: 48px; height: 3px; border-radius: 2px; background: var(--accent); margin-block: var(--space-1) var(--space-3); }
+.land__find { display: grid; grid-template-columns: auto minmax(0, 368px) auto; justify-content: space-between; align-items: center; gap: var(--space-3) var(--space-5); margin-bottom: var(--space-5); }
+.nx .land__find h2 { font-size: 24px; }
+.land__count { margin-bottom: var(--space-3) !important; }
+.land__jobs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--space-5); }
+.land__jobs > li { display: grid; grid-template-rows: 1fr auto; background: #fbf6ee; color: #04252f; border-radius: 4px 10px 10px 4px; border-left: 6px solid #e9e1d4; box-shadow: 0 2px 5px #0217232e, 0 8px 18px #02172314; overflow: hidden; }
+.land__jobs > li:hover { box-shadow: 0 2px 5px #0217233d, 0 12px 26px #0217232e; }
+.nx a.land__job { display: grid; grid-template-rows: auto 1fr; color: inherit; text-decoration: none; }
+.land__job strong { display: grid; align-content: start; padding: var(--space-2) var(--space-3) 0; font-weight: 400; line-height: 1.3; }
+.land__job strong > :first-child { font: 700 16px/1.35 var(--font-display); overflow-wrap: anywhere; }
+.nx a.land__job:hover strong > :last-child { text-decoration: underline; }
+.nx .land__job:focus-visible { outline-offset: -3px; }
+.job-cover { position: relative; display: block; aspect-ratio: 500 / 360; }
+.job-cover > :first-child { display: block; width: 100%; height: 100%; object-fit: cover; }
+.job-cover__kanji { background: linear-gradient(160deg, #0b7f78, #04404a); color: #fff; font: 700 62px/1 var(--font-display); text-align: center; padding-top: 27%; }
+.job-cover:has(.job-cover__kanji)::before { content: ""; position: absolute; inset: 0 45% 72% 0; background: #fbf6ee; border-radius: 0 0 60px; }
+.nx .job-cover__logo { position: absolute; left: 4%; top: 3.5%; width: 32%; height: auto; }
+.land__levels { display: flex; justify-content: end; padding: 0 var(--space-2) var(--space-1); }
+.nx .land__levels a { min-height: var(--tap-target); display: inline-flex; align-items: center; padding-inline: 3px; text-decoration: none; }
+.nx .land__levels .nx-badge { background: #0b6f66; color: #fff; border-color: transparent; }
+.nx .land__levels .nx-badge--ssw2 { background: #b44a00; }
+@media (max-width: 1100px) { .land__jobs { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } .land__find { grid-template-columns: minmax(0, 1fr) auto; } .land__find h2 { grid-column: 1 / -1; } }
+@media (max-width: 760px) {
+  .land__top nav { display: none; }
+  .land__hero { grid-template-columns: minmax(0, 1fr); }
+  .land__find { grid-template-columns: minmax(0, 1fr); }
+  .land__jobs { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); }
+}

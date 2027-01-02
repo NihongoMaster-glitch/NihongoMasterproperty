@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { CATEGORIES, moduleId, type Category } from '../../server/content/categories.ts'
+import { JobCover } from '../components/JobCover.tsx'
 import { LevelBadge, Tile } from '../components/ui.tsx'
+import books from '../pictures/books.webp'
 
-const SIGN = ['Do not enter', 'Emergency exit', 'Wash your hands']
+const go = (id: string) => () => document.getElementById(id)?.scrollIntoView()
 const JAPANESE = [
   ['漢', 'Kanji'], ['形', 'Adjectives'], ['動', 'Verbs'], ['語', 'Vocabulary'], ['文', 'Grammar'],
   ['読', 'Reading'], ['話', 'Speaking'], ['書', 'Writing'], ['覚', 'Memorizing'],
@@ -23,29 +25,6 @@ const QUESTIONS = [
   ['I already have an account. Where is my progress?', 'It is saved. Sign in and continue from your dashboard.'],
 ]
 
-/** The sign students meet on a real site, and the kind of question they practice here. */
-function SignQuestion() {
-  const [picked, setPicked] = useState(-1)
-  return (
-    <div className="sign">
-      <div className="sign__plate" lang="ja"><span className="sign__band" aria-hidden="true" /><b>立入禁止</b></div>
-      <div className="sign__ask">
-        <h2 id="sign-q">You see this sign at work. What does it mean?</h2>
-        <div className="nx-options" role="group" aria-labelledby="sign-q">
-          {SIGN.map((text, i) => (
-            <button key={text} type="button" className="nx-option" aria-pressed={picked === i} onClick={() => setPicked(i)}
-              data-state={picked < 0 ? undefined : i === 0 ? 'correct' : i === picked ? 'wrong' : undefined}>
-              <span className="nx-option__n">{i + 1}</span><span>{text}</span>
-              <span className="nx-option__mark">{picked < 0 ? '' : i === 0 ? 'Correct' : i === picked ? 'Not this one' : ''}</span>
-            </button>
-          ))}
-        </div>
-        <p role="status" className="nx-small">{picked >= 0 && <><span lang="ja">立入禁止</span> (tachiiri kinshi) means “Do not enter”. Stay outside and ask your leader.</>}</p>
-      </div>
-    </div>
-  )
-}
-
 const found = (c: Category, words: string[]) => {
   const all = `${c.en} ${c.book ?? ''} ${c.ja} ${c.kanji} ${c.also} ${c.levels.map((l) => `ssw${l} ssw ${l}`).join(' ')}`.toLowerCase()
   return words.every((w) => all.includes(w))
@@ -62,6 +41,9 @@ export function Landing() {
     <div className="land">
       <header className="land__top land__band">
         <span className="nx-brand"><img src="/logo-compact.svg" alt="Nexora Academy" width="132" height="38" /></span>
+        <nav aria-label="On this page">
+          <button type="button" onClick={go('materials')}>Learning Materials</button><button type="button" onClick={go('jobs')}>Job Categories</button><button type="button" onClick={go('support')}>Support</button>
+        </nav>
         <Link to="/sign-in">Sign in</Link>
       </header>
       <main>
@@ -71,37 +53,40 @@ export function Landing() {
             <p>Learn Japanese and the skills for your job category online, at your own pace.</p>
             <div className="nx-row">
               <Link className="nx-btn land__go" to="/register">Create an account</Link>
-              <button type="button" className="nx-btn land__see" onClick={() => document.getElementById('jobs')?.scrollIntoView()}>See the job categories</button>
+              <button type="button" className="nx-btn land__see" onClick={go('jobs')}>See the job categories</button>
             </div>
           </div>
-          <SignQuestion />
+          <div className="land__books">
+            <h2>Explore our digital learning materials</h2>
+            <img src={books} alt="Three Nexora Academy books: Japanese Language, SSW 1 Skills Review and SSW 2 Skills Review" width="1040" height="440" />
+            <p>Japanese language <span aria-hidden="true">•</span> Skills exam preparation</p>
+            <button type="button" className="nx-btn land__see" onClick={go('materials')}>Preview learning materials</button>
+          </div>
         </section>
 
         <section id="jobs" className="land__band land__section">
-          <div className="section-head">
-            <h2>Find your job category</h2>
+          <p className="land__eyebrow">Find your job category</p>
+          <div className="land__find">
+            <h2>Explore your job category</h2>
+            <input type="search" className="nx-input" aria-label="Search job categories" placeholder="Search: 介護, Construction, Agriculture" autoComplete="off" value={search} onChange={(e) => setSearch(e.target.value)} />
             <div className="nx-row" role="group" aria-label="Show job categories for">
               {([[0, 'All'], [1, 'SSW 1'], [2, 'SSW 2']] as const).map(([l, label]) => (
                 <button key={l} type="button" className="nx-chip" aria-pressed={level === l} onClick={() => setLevel(l)}>{label}</button>
               ))}
             </div>
           </div>
-          <div className="nx-field land__search">
-            <label htmlFor="job-search">Search job categories</label>
-            <input id="job-search" type="search" className="nx-input" placeholder="Caregiver, hotel, 介護" autoComplete="off" value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
           <p role="status" className={words.length ? 'nx-small nx-muted land__count' : 'nx-sr'}>{words.length > 0 && (jobs.length ? `${jobs.length} found` : 'No job category matches. Try another word, or choose All.')}</p>
           <ul className="land__jobs">
             {jobs.map((c) => (
               <li key={c.slug}>
-                <Link className="land__job" to={`/books/${moduleId(level || c.levels[0], c.slug)}`}><Tile text={c.kanji} /><span><strong>{c.en}</strong><span className="nx-small nx-muted" lang="ja">{c.ja}</span></span></Link>
+                <Link className="land__job" to={`/books/${moduleId(level || c.levels[0], c.slug)}`}><JobCover category={c} /><strong><span lang="ja">{c.ja}</span><span>{c.en}</span></strong></Link>
                 <span className="land__levels">{c.levels.map((l) => <Link key={l} to={`/books/${moduleId(l, c.slug)}`} aria-label={`Open the SSW ${l} book: ${c.en}`}><LevelBadge level={l} /></Link>)}</span>
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="land__study land__band land__section">
+        <section id="materials" className="land__study land__band land__section">
           <div className="nx-stack" data-track="language">
             <h2>Japanese for work and daily life</h2>
             <p>Start with hiragana and katakana, then build the Japanese you need at work.</p>
@@ -120,7 +105,7 @@ export function Landing() {
           <ol className="land__steps">{STEPS.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}</ol>
         </section>
 
-        <section className="land__band land__section land__faq">
+        <section id="support" className="land__band land__section land__faq">
           <h2>Common questions</h2>
           <dl>{QUESTIONS.map(([q, a]) => <div key={q}><dt>{q}</dt><dd>{a}</dd></div>)}</dl>
         </section>
