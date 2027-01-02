@@ -6,6 +6,7 @@ import { VOCABULARY, VOCAB_CATEGORY_LABELS, type VocabCategory } from './vocabul
 import { GRAMMAR_LESSONS } from './grammar.ts'
 import { N3 } from './n3/index.ts'
 import { N2 } from './n2/index.ts'
+import { N1 } from './n1/index.ts'
 import { N4 } from './n4/index.ts'
 import { N5 } from './n5/index.ts'
 
@@ -290,6 +291,6 @@ const memorizing = (['seion', 'dakuten', 'handakuten', 'yoon'] as const).flatMap
 }))
 
 export const LANGUAGE_LESSONS: Lesson[] = [
-  ...kanji, ...N5.kanji, ...N4.kanji, ...N3.kanji, ...N2.kanji, ...adjectives, ...N5.adjectives, ...N4.adjectives, ...N3.adjectives, ...N2.adjectives, ...verbs, ...N5.verbs, ...N4.verbs, ...N3.verbs, ...N2.verbs, ...vocabulary, ...N5.vocabulary, ...N4.vocabulary, ...N3.vocabulary, ...N2.vocabulary, ...grammar, ...N5.grammar, ...N4.grammar, ...N3.grammar, ...N2.grammar,
-  ...reading, ...N5.reading, ...N4.reading, ...N3.reading, ...N2.reading, ...speaking, ...N5.speaking, ...N4.speaking, ...N3.speaking, ...N2.speaking, ...writing, ...N5.writing, ...N4.writing, ...N3.writing, ...N2.writing, ...memorizing,
+  ...kanji, ...N5.kanji, ...N4.kanji, ...N3.kanji, ...N2.kanji, ...N1.kanji, ...adjectives, ...N5.adjectives, ...N4.adjectives, ...N3.adjectives, ...N2.adjectives, ...N1.adjectives, ...verbs, ...N5.verbs, ...N4.verbs, ...N3.verbs, ...N2.verbs, ...N1.verbs, ...vocabulary, ...N5.vocabulary, ...N4.vocabulary, ...N3.vocabulary, ...N2.vocabulary, ...N1.vocabulary, ...grammar, ...N5.grammar, ...N4.grammar, ...N3.grammar, ...N2.grammar, ...N1.grammar,
+  ...reading, ...N5.reading, ...N4.reading, ...N3.reading, ...N2.reading, ...N1.reading, ...speaking, ...N5.speaking, ...N4.speaking, ...N3.speaking, ...N2.speaking, ...N1.speaking, ...writing, ...N5.writing, ...N4.writing, ...N3.writing, ...N2.writing, ...N1.writing, ...memorizing,
 ]

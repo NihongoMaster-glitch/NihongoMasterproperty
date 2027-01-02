@@ -14,17 +14,19 @@ const COURSES = [
   ['N4', 'Ten steps for after N5: new verb forms, longer texts and polite speech.'],
   ['N3', 'Ten steps for after N4: 365 more kanji, longer texts and natural speech.'],
   ['N2', 'Ten steps for after N3: 366 more kanji, news words and formal speech.'],
+  ['N1', 'Ten steps for after N2: 984 more kanji, business words and essays.'],
 ]
 const TESTS: TestLevel[] = ['N5', 'N4', 'N3']
 const FIRST = (level: string) => `This course uses the words and grammar of the ${level} course, so finish ${level} first if you can.`
 const THREE = 'at least 19 of 60 each for language, reading and listening'
 const TWO = 'at least 38 of 120 for language and reading and 19 of 60 for listening'
-/** Minutes for each part, two parts in N2 and three below it. From the test guide and pass marks on jlpt.jp. */
+/** Minutes for each part, two parts in N2 and N1, and three below it. From the test guide and pass marks on jlpt.jp. */
 const JLPT: Record<string, { minutes: number[]; pass: number; least: string; first?: string }> = {
   n5: { minutes: [20, 40, 30], pass: 80, least: TWO },
   n4: { minutes: [25, 55, 35], pass: 90, least: TWO, first: FIRST('N5') },
   n3: { minutes: [30, 70, 40], pass: 95, least: THREE, first: FIRST('N4') },
   n2: { minutes: [105, 50], pass: 90, least: THREE, first: FIRST('N3') },
+  n1: { minutes: [110, 55], pass: 100, least: THREE, first: FIRST('N2') },
 }
 
 function JlptNotice({ level }: { level: string }) {

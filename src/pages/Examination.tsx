@@ -9,7 +9,7 @@ import { useLoad } from '../useLoad.ts'
 export const EXAM_STATUS = { planned: ['', 'Planned'], waiting: ['nx-badge--review', 'Waiting for result'], passed: ['nx-badge--correct', 'Passed'], failed: ['nx-badge--review', 'Not passed'] } as const
 export const ExamBadge = ({ status }: { status: OfficialExam['status'] }) => <span className={`nx-badge ${EXAM_STATUS[status][0]}`}>{EXAM_STATUS[status][1]}</span>
 const StatusOptions = () => Object.entries(EXAM_STATUS).map(([id, [, name]]) => <option key={id} value={id}>{name}</option>)
-const EXAM_NAMES = ['JFT-Basic', 'JLPT N5', 'JLPT N4', 'JLPT N3', 'SSW 1 skills exam', 'SSW 2 skills exam', 'Nursing care Japanese exam']
+const EXAM_NAMES = ['JFT-Basic', 'JLPT N5', 'JLPT N4', 'JLPT N3', 'JLPT N2', 'JLPT N1', 'SSW 1 skills exam', 'SSW 2 skills exam', 'Nursing care Japanese exam']
 
 export function Examination() {
   const { data, error, reload } = useLoad<{ modules: ModuleProgress[] }>('/dashboard')

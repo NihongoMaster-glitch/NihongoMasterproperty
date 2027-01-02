@@ -10,7 +10,7 @@ export interface HeardLesson { id: string; title: string; summary: string; items
 export interface Dialogue { id: string; title: string; summary: string; tip: string; lines: [who: string, jp: string, en: string][] }
 export interface WritingTask { id: string; title: string; text: string; prompt: string; jp: string; en: string }
 type List = [id: string, title: string, rows: string]
-export type Level = 'N5' | 'N4' | 'N3' | 'N2'
+export type Level = 'N5' | 'N4' | 'N3' | 'N2' | 'N1'
 /** Levels that have practice tests. */
 export type TestLevel = 'N5' | 'N4' | 'N3'
 

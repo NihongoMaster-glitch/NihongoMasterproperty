@@ -11,6 +11,7 @@ import { hashPassword } from '../auth.ts'
 import { CATEGORIES, moduleId } from '../content/categories.ts'
 import { N3_COURSE } from '../content/n3/index.ts'
 import { N2_COURSE } from '../content/n2/index.ts'
+import { N1_COURSE } from '../content/n1/index.ts'
 import { N4_COURSE } from '../content/n4/index.ts'
 import { N5_COURSE } from '../content/n5/index.ts'
 import { JLPT_TESTS, score } from '../content/jlpt-test.ts'
@@ -96,7 +97,7 @@ test('content: SSW 1 Japanese has a reading for every kanji', () => {
   }
 })
 
-for (const [level, course, heardId, kanjiId] of [['N5', N5_COURSE, 'listen-numbers', 'numbers-1'], ['N4', N4_COURSE, 'listen-tasks', 'seasons'], ['N3', N3_COURSE, 'tasks', 'government'], ['N2', N2_COURSE, 'tasks', 'land']] as const) test(`content: the ${level} course is complete, readable and in steps`, async () => {
+for (const [level, course, heardId, kanjiId] of [['N5', N5_COURSE, 'listen-numbers', 'numbers-1'], ['N4', N4_COURSE, 'listen-tasks', 'seasons'], ['N3', N3_COURSE, 'tasks', 'government'], ['N2', N2_COURSE, 'tasks', 'land'], ['N1', N1_COURSE, 'tasks', 'government']] as const) test(`content: the ${level} course is complete, readable and in steps`, async () => {
   const key = level.toLowerCase()
   const bare = (s: string) => /[一-龥々]/.test(s.replace(/\{[^|}]+\|[ぁ-んー]+\}/g, ''))
   const lessons = LESSONS.filter((l) => l.level === level)
@@ -461,7 +462,7 @@ test('lesson index: first try, latest try and only the student\'s own modules', 
   assert.equal(answers, 2 * lessonById.get('ssw1-agriculture.1')!.questions.length)
   assert.deepEqual(row, { id: 'ssw1-agriculture.1', title: 'Know your exam', done: true, first: 0, now: 100, trend: [0, 100], group: 'SSW 1 Agriculture', groupId: 'ssw1-agriculture', level: null })
   const language = (await c.get('/api/index/language')).body
-  assert.equal(language.length, 515)
+  assert.equal(language.length, 685)
   assert.ok(language.every((r: { answers: number; now: null }) => r.answers === 0 && r.now === null))
 })
 

@@ -6,6 +6,7 @@ import { openFiles, transaction, type Db } from './db.ts'
 import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
 import { N3_COURSE, N3_PAGE } from './content/n3/index.ts'
 import { N2_COURSE, N2_PAGE } from './content/n2/index.ts'
+import { N1_COURSE, N1_PAGE } from './content/n1/index.ts'
 import { N4_COURSE, N4_PAGE } from './content/n4/index.ts'
 import { N5_COURSE, N5_PAGE } from './content/n5/index.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
@@ -85,7 +86,7 @@ function eventsFor(db: Db, userId: number, from: number, to: number) {
 
 interface MockRow { id: number; user_id: number; module_id: string; question_ids: string; answers: string; started_at: number; ends_at: number; submitted_at: number | null; score: number | null }
 
-const COURSES = { n5: [N5_PAGE, N5_COURSE], n4: [N4_PAGE, N4_COURSE], n3: [N3_PAGE, N3_COURSE], n2: [N2_PAGE, N2_COURSE] } as const
+const COURSES = { n5: [N5_PAGE, N5_COURSE], n4: [N4_PAGE, N4_COURSE], n3: [N3_PAGE, N3_COURSE], n2: [N2_PAGE, N2_COURSE], n1: [N1_PAGE, N1_COURSE] } as const
 
 function report(c: Ctx, userId: number) {
   const lessons = (c.db.prepare('SELECT lesson_id, at FROM lessons_done WHERE user_id = ? ORDER BY at DESC LIMIT 100').all(userId) as { lesson_id: string; at: number }[])
@@ -281,7 +282,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
         answered: (c.db.prepare('SELECT COUNT(*) n FROM answers WHERE user_id = ?').get(c.user.id) as { n: number }).n,
       }
     }],
-    ['GET', /^\/api\/language\/(n[2345])$/, 'student', (c) => {
+    ['GET', /^\/api\/language\/(n[12345])$/, 'student', (c) => {
       const [page, course] = COURSES[c.params[0] as keyof typeof COURSES]
       const done = doneLessons(c.db, c.user.id)
       return { ...page, lessons: course.flatMap((step, i) => step.map((l) => ({ id: l.id, title: l.title, summary: `${lessonLabel(l.id)!.group}: ${l.summary}`, done: done.has(l.id), section: `Step ${i + 1}` }))) }
