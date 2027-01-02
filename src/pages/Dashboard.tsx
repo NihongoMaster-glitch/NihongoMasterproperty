@@ -50,7 +50,7 @@ export function Dashboard() {
           {upcoming.length ? (
             <ul className="nx-list">
               {upcoming.map((e) => (
-                <li key={e.id}><b style={{ minWidth: 52 }}>{formatTime(e.startsAt)}</b><div><strong>{e.title}</strong><span className="nx-small nx-muted">{dayName(e.startsAt)}</span></div>
+                <li key={e.id}><b style={{ minWidth: 37 }}>{formatTime(e.startsAt)}</b><div><strong>{e.title}</strong><span className="nx-small nx-muted">{dayName(e.startsAt)}</span></div>
                   {e.link && <a href={e.link} target="_blank" rel="noreferrer">Join</a>}</li>
               ))}
             </ul>

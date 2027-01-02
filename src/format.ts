@@ -23,3 +23,10 @@ export function groupBy<T, K>(items: T[], key: (item: T) => K): [K, T[]][] {
   return [...map]
 }
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+const longDay = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+/** For dates without a time, like 2027-01-15. */
+export const formatDay = (day: string) => longDay.format(new Date(`${day}T00:00:00Z`))
+/** Today in the student's own time zone, like 2027-01-15. */
+export const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-') }
+export const money = (amount: number, currency: string) => new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'code', minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 }).format(amount)
+export const fileSize = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`)

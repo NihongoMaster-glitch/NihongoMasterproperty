@@ -26,7 +26,7 @@ export function makeQuestion(id: string, raw: RawQuestion): Question {
   const [topic, jp, en, opts, why] = raw
   const right = opts[0]
   const options = seededOrder(opts, id)
-  return { id, topic, jp, en, why, options: options.map(([j, e]) => ({ jp: j, en: e })), answer: options.indexOf(right) }
+  return { id, topic, jp, en, why: plain(why), options: options.map(([j, e]) => ({ jp: j, en: e })), answer: options.indexOf(right) }
 }
 
 function pick(word: Word, pool: Word[], id: string, field: 'en' | 'reading') {
@@ -88,7 +88,7 @@ interface LessonInput {
 
 export function makeLesson(id: string, track: Track, group: string, l: LessonInput): Lesson {
   return {
-    id, track, group, title: l.title, summary: l.summary, blocks: l.blocks, cards: l.cards ?? [],
+    id, track, group, title: plain(l.title), summary: l.summary, blocks: l.blocks, cards: l.cards ?? [],
     questions: [...(l.questions ?? []).map((q, i) => makeQuestion(`${id}.q${i}`, q)), ...(l.extra ?? [])],
   }
 }

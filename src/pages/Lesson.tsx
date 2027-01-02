@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, message, type Block, type Question, type Track } from '../api.ts'
+import { api, message, type Block, type Level, type Question, type Track } from '../api.ts'
 import { Protected } from '../components/Protected.tsx'
 import { QuestionCard, Quiz } from '../components/Quiz.tsx'
 import { Listen, Recorder } from '../components/speech.tsx'
@@ -11,7 +11,7 @@ import { useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
 
 interface LessonData {
-  id: string; title: string; track: Track; group: string; label: string; blocks: Block[]; questions: Question[]; cards: number
+  id: string; title: string; track: Track; group: string; label: string; level: Level | null; blocks: Block[]; questions: Question[]; cards: number
   position: number; total: number; next: string | null; done: boolean; submission: { body: string; at: number; feedback: string | null } | null
 }
 
@@ -61,8 +61,8 @@ function BlockView({ block: b, lesson, reload }: { block: Block; lesson: LessonD
   switch (b.type) {
     case 'text': return <section className="lead">{b.title && <h2>{b.title}</h2>}<p>{b.body}</p></section>
     case 'notice': return <Notice><b>{b.title}</b> {b.body}</Notice>
-    case 'words': return <section className="nx-card">{b.title && <h2 style={{ marginBottom: 8 }}>{b.title}</h2>}<Words words={b.words} /></section>
-    case 'examples': return <section className="nx-card"><h2 style={{ marginBottom: 8 }}>{b.title ?? 'Examples'}</h2><ul className="words">{b.lines.map((l) => <li key={l.jp}><span className="nx-jp"><Jp text={l.jp} /></span><span className="nx-muted">{l.en}</span><Listen text={l.jp} /></li>)}</ul></section>
+    case 'words': return <section className="nx-card">{b.title && <h2 style={{ marginBottom: 6 }}>{b.title}</h2>}<Words words={b.words} /></section>
+    case 'examples': return <section className="nx-card"><h2 style={{ marginBottom: 6 }}>{b.title ?? 'Examples'}</h2><ul className="words">{b.lines.map((l) => <li key={l.jp}><span className="nx-jp"><Jp text={l.jp} /></span><span className="nx-muted">{l.en}</span><Listen text={l.jp} /></li>)}</ul></section>
     case 'passage': return <section className="passage nx-stack">{b.jp.map((l) => <p key={l} className="nx-jp"><Jp text={l} /></p>)}<details><summary>Show English</summary><p className="nx-muted">{b.en}</p></details></section>
     case 'kanji': return (
       <section className="nx-card kanji-block">
@@ -123,6 +123,7 @@ function LessonView({ id }: { id: string }) {
             <p>{finished.cardsAdded > 0 ? `${plural(finished.cardsAdded, 'card')} added to My Daily Review.` : 'Your progress is saved.'}</p>
             <div className="nx-row">
               {data.next && <Link className="nx-btn" to={`/lessons/${data.next}`}>Next {data.track === 'skills' ? 'unit' : 'lesson'}</Link>}
+              {data.level && <Link className="nx-btn nx-btn--outline" to={`/language/${data.level.toLowerCase()}`}>{data.level} course</Link>}
               <Link className="nx-btn nx-btn--outline" to={back}>Back to {data.label}</Link>
               {right !== undefined && right < total && <button className="nx-btn nx-btn--quiet" onClick={() => { setRight(undefined); setFinished(undefined); setRound(round + 1) }}>Try the questions again</button>}
             </div>

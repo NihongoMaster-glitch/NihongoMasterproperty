@@ -1,14 +1,15 @@
-import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
 import { useUser } from '../session.tsx'
 import type { Track } from '../api.ts'
 
-/** Shows {漢字|かんじ} with or without its reading, as the student has chosen. */
+/** Shows {漢字|かんじ} with or without its reading, as the student has chosen. [漢字] is underlined and never has a reading. */
 export function Jp({ text, always = false }: { text: string; always?: boolean }) {
   const { furigana } = useUser()
-  const parts = text.split(/(\{[^}]+\})/)
+  const parts = text.split(/(\{[^}]+\}|\[[^\]]+\])/)
   return (
     <span lang="ja">
       {parts.map((p, i) => {
+        if (p.startsWith('[')) return <u key={i}>{p.slice(1, -1)}</u>
         const m = /^\{([^|]+)\|([^}]+)\}$/.exec(p)
         if (!m) return p
         return furigana || always ? <ruby key={i}>{m[1]}<rp>(</rp><rt>{m[2]}</rt><rp>)</rp></ruby> : m[1]
@@ -48,6 +49,16 @@ export function Field({ label, help, error, ...input }: { label: string; help?: 
     </div>
   )
 }
+export function TextArea({ label, help, ...input }: { label: string; help?: string } & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId()
+  return (
+    <div className="nx-field">
+      <label htmlFor={id}>{label}</label>
+      <textarea {...input} id={id} className="nx-input" aria-describedby={help ? `${id}-h` : undefined} />
+      {help && <p id={`${id}-h`} className="nx-field__help">{help}</p>}
+    </div>
+  )
+}
 export function Select({ label, value, onChange, children, required }: { label: string; value: string; onChange: (v: string) => void; children: ReactNode; required?: boolean }) {
   const id = useId()
   return (
@@ -74,7 +85,7 @@ export function Loading({ error, retry }: { error?: string; retry?: () => void }
 export function PageHead({ title, ja, children }: { title: string; ja?: string; children?: ReactNode }) {
   return (
     <header className="lead">
-      <h1>{title}{ja && <span lang="ja" className="nx-muted" style={{ fontSize: 17, marginLeft: 12 }}>{ja}</span>}</h1>
+      <h1>{title}{ja && <span lang="ja" className="nx-muted" style={{ fontSize: 13.5, marginLeft: 9 }}>{ja}</span>}</h1>
       {children && <p className="nx-muted">{children}</p>}
     </header>
   )

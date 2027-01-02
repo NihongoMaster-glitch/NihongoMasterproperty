@@ -2,34 +2,28 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
 import { checkPassword, endSessions, hashPassword, Limiter, MIN_PASSWORD, sessionUser, startSession, temporaryPassword, type User } from './auth.ts'
-import { transaction, type Db } from './db.ts'
+import { openFiles, transaction, type Db } from './db.ts'
 import { CATEGORIES, moduleId, parseModuleId } from './content/categories.ts'
+import { N3_COURSE, N3_PAGE } from './content/n3/index.ts'
+import { N2_COURSE, N2_PAGE } from './content/n2/index.ts'
+import { N1_COURSE, N1_PAGE } from './content/n1/index.ts'
+import { N4_COURSE, N4_PAGE } from './content/n4/index.ts'
+import { N5_COURSE, N5_PAGE } from './content/n5/index.ts'
 import { cardById, LESSONS, lessonById, lessonOfQuestion, lessonsOf, mockPool, moduleById, questionById } from './content/index.ts'
+import { fail, HttpError, text, type Ctx, type Route } from './http.ts'
 import { PRIVACY_VERSION } from './privacy.ts'
+import { CERTIFICATE_SCORE, certificatesOf, earned, findCertificate, issue } from './certificates.ts'
+import type { SendMail } from './mail.ts'
+import { jlptTestRoutes, jlptTestsOf } from './jlpt-tests.ts'
+import { documentsOf, examsOf, openReceipts, paidItems, profileOf, purchasesOf, readPayDetails, recordRoutes, savePayDetails, type ReceiptEvents } from './records.ts'
 import { SKILLS } from './content/language.ts'
 import type { Question, SkillsModule } from './content/types.ts'
 import { addCards, canOpen, doneLessons, dueCards, enrolledModules, languageProgress, readyToBook, REVIEW_LIMIT, reviewCard, userWeakTopics, lessonIndex, reportAnswers } from './study.ts'
-
-class HttpError extends Error {
-  status: number
-  constructor(status: number, message: string) { super(message); this.status = status }
-}
-const fail = (status: number, message: string): never => { throw new HttpError(status, message) }
-
-interface Ctx { db: Db; user: User; body: Record<string, unknown>; query: URLSearchParams; params: string[]; now: number; res: ServerResponse; ip: string }
-type Access = 'public' | 'signedIn' | 'student' | 'staff'
-type Route = [method: string, path: RegExp, access: Access, handler: (c: Ctx) => unknown]
 
 const COOKIE = 'nexora_session'
 const LESSONS_PER_HOUR = 60
 const DAY = 86_400_000
 
-const text = (v: unknown, label: string, max: number, min = 1) => {
-  const s = typeof v === 'string' ? v.trim() : ''
-  if (s.length < min) fail(400, min > 1 ? `${label} needs at least ${min} characters.` : `Enter ${label.toLowerCase()}.`)
-  if (s.length > max) fail(400, `${label} is too long. Use ${max} characters or fewer.`)
-  return s
-}
 const password = (v: unknown) => {
   const s = typeof v === 'string' ? v : ''
   if (s.length < MIN_PASSWORD) fail(400, `Use a password of at least ${MIN_PASSWORD} characters.`)
@@ -41,7 +35,7 @@ const time = (v: unknown, label: string) =>
 const idOf = (s: string) => Number(s)
 
 /** Never includes the answer or the explanation. */
-const publicQuestion = (q: Question) => ({ id: q.id, topic: q.topic, jp: q.jp, en: q.en, options: q.options })
+const publicQuestion = (q: Question) => ({ id: q.id, topic: q.topic, jp: q.jp, en: q.en, options: q.options, ...(q.audio && { audio: q.audio }) })
 
 function moduleInfo(id: string) {
   const parsed = parseModuleId(id)
@@ -92,12 +86,15 @@ function eventsFor(db: Db, userId: number, from: number, to: number) {
 
 interface MockRow { id: number; user_id: number; module_id: string; question_ids: string; answers: string; started_at: number; ends_at: number; submitted_at: number | null; score: number | null }
 
+const COURSES = { n5: [N5_PAGE, N5_COURSE], n4: [N4_PAGE, N4_COURSE], n3: [N3_PAGE, N3_COURSE], n2: [N2_PAGE, N2_COURSE], n1: [N1_PAGE, N1_COURSE] } as const
+
 function report(c: Ctx, userId: number) {
   const lessons = (c.db.prepare('SELECT lesson_id, at FROM lessons_done WHERE user_id = ? ORDER BY at DESC LIMIT 100').all(userId) as { lesson_id: string; at: number }[])
     .flatMap((r) => { const l = lessonLabel(r.lesson_id); return l ? [{ at: r.at, track: l.track, title: l.title, detail: l.group }] : [] })
   const mocks = (c.db.prepare('SELECT module_id, submitted_at at, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 20').all(userId) as { module_id: string; at: number; score: number }[])
     .map((r) => { const m = moduleInfo(r.module_id)!; return { at: r.at, track: 'skills', title: `Mock exam: ${r.score}%`, detail: `SSW ${m.level} ${m.name}` } })
-  return { answers: reportAnswers(c.db, userId, c.now), milestones: [...lessons, ...mocks].sort((a, b) => a.at - b.at) }
+  const jlpt = jlptTestsOf(c.db, userId).map((t) => ({ at: t.submittedAt, track: 'language', title: `${t.level} practice test ${t.paper}: ${t.total} points`, detail: `JLPT ${t.level}` }))
+  return { answers: reportAnswers(c.db, userId, c.now), milestones: [...lessons, ...mocks, ...jlpt].sort((a, b) => a.at - b.at) }
 }
 
 function finishMock(c: Ctx, row: MockRow) {
@@ -139,17 +136,23 @@ function mockView(c: Ctx, row: MockRow) {
 const needsPrivacy = (u: User) => u.role === 'student' && u.privacy_version !== PRIVACY_VERSION
 
 /** Everything kept about one student. Questions are named by topic only, so lesson text does not leave the site. */
-function personalData(db: Db, id: number) {
+function personalData(db: Db, files: Db, id: number) {
   const all = (sql: string) => db.prepare(sql).all(id)
   const date = (column: string) => `strftime('%Y-%m-%dT%H:%M:%SZ', ${column} / 1000, 'unixepoch')`
   return {
     account: db.prepare(`SELECT name, email, status, requested_module AS requestedModule, ${date('created_at')} AS createdAt, ${date('agreed_at')} AS agreedToLessonRules, privacy_version AS privacyNotice, ${date('privacy_at')} AS agreedToPrivacyNotice, ${date('deletion_asked_at')} AS askedForDeletion FROM users WHERE id = ?`).get(id),
+    profile: profileOf(db, id),
+    documents: documentsOf(files, id),
+    purchases: purchasesOf(db, id),
+    officialExams: examsOf(db, id),
     modules: enrolledModules(db, id),
     lessonsFinished: all(`SELECT lesson_id AS lesson, ${date('at')} AS at FROM lessons_done WHERE user_id = ? ORDER BY at`),
     lessonsOpened: all(`SELECT lesson_id AS lesson, ${date('at')} AS at FROM access_log WHERE user_id = ? ORDER BY id`),
     answers: all(`SELECT topic, correct, ${date('at')} AS at FROM answers WHERE user_id = ? ORDER BY id`),
     reviewCards: all(`SELECT card_id AS card, box, reviews, ${date('due')} AS due FROM cards WHERE user_id = ?`),
     mockExams: all(`SELECT module_id AS module, score, ${date('started_at')} AS startedAt, ${date('submitted_at')} AS finishedAt FROM mocks WHERE user_id = ? ORDER BY id`),
+    jlptPracticeTests: jlptTestsOf(db, id).map(({ submittedAt, ...t }) => ({ ...t, finishedAt: new Date(submittedAt).toISOString() })),
+    certificates: certificatesOf(db, id),
     writing: all(`SELECT lesson_id AS lesson, body, ${date('at')} AS at, feedback FROM submissions WHERE user_id = ? ORDER BY id`),
     activity: all(`SELECT title, detail, ${date('at')} AS at FROM activity WHERE user_id = ? ORDER BY id`),
   }
@@ -158,7 +161,7 @@ function personalData(db: Db, id: number) {
 const limits = () => ({ login: new Limiter(8, 15 * 60_000), loginIp: new Limiter(60, 15 * 60_000), register: new Limiter(60, 60 * 60_000) })
 type Limits = ReturnType<typeof limits>
 
-function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, school: School): Route[] {
+function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, school: School, files: Db, alerts: Alerts): Route[] {
   const setCookie = (res: ServerResponse, value: string, clear = false) =>
     res.setHeader('Set-Cookie', `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}${clear ? '; Max-Age=0' : ''}`)
   const me = (u: User) => ({ id: u.id, name: u.name, email: u.email, role: u.role, status: u.status, furigana: !!u.furigana, mustChange: !!u.must_change,
@@ -225,6 +228,31 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       return { ok: true }
     }],
 
+    // Changing where money goes needs the password again, so an open staff screen is not enough.
+    ['POST', /^\/api\/staff\/pay-details$/, 'staff', async (c) => {
+      const rows = readPayDetails(c.body), key = `pay:${c.user.id}`
+      if (limit.login.blocked(key, c.now)) fail(429, 'Too many tries. Wait 15 minutes, then try again.')
+      const row = c.db.prepare('SELECT password FROM users WHERE id = ?').get(c.user.id) as { password: string }
+      if (!(await checkPassword(String(c.body.password ?? '').slice(0, 200), row.password))) { limit.login.add(key, c.now); fail(400, 'Your password is not right. Nothing is changed.') }
+      limit.login.clear(key)
+      savePayDetails(c.db, rows, c.user.name, c.now)
+      return { ok: true }
+    }],
+
+    ['GET', /^\/api\/staff\/alerts$/, 'staff', (c) => ({ ready: !!alerts.send, on: !!(c.db.prepare('SELECT receipt_alerts a FROM users WHERE id = ?').get(c.user.id) as { a: number }).a })],
+    ['POST', /^\/api\/staff\/alerts$/, 'staff', (c) => { c.db.prepare('UPDATE users SET receipt_alerts = ? WHERE id = ?').run(c.body.on ? 1 : 0, c.user.id); return { ok: true } }],
+    ['POST', /^\/api\/staff\/alerts\/test$/, 'staff', async (c) => {
+      if (!alerts.send) return fail(400, 'Email is not set up yet.')
+      const key = `mail:${c.user.id}`
+      if (limit.login.blocked(key, c.now)) fail(429, 'Too many test emails. Wait 15 minutes, then try again.')
+      limit.login.add(key, c.now)
+      try { await alerts.send({ to: [c.user.email], subject: 'Test email from Nexora Academy', text: 'Email alerts work. You get an email like this when a student sends a payment receipt.\n' }) } catch (e) {
+        console.error('Test email was not sent:', e instanceof Error ? e.message : e)
+        fail(502, 'The email service did not accept the email. Check the email settings in HOSTING.md.')
+      }
+      return { ok: true }
+    }],
+
     ['POST', /^\/api\/privacy$/, 'signedIn', (c) => {
       if (c.body.version !== PRIVACY_VERSION) fail(400, 'The privacy notice has changed. Reload the page and read it again.')
       c.db.prepare('UPDATE users SET privacy_version = ?, privacy_at = ? WHERE id = ?').run(PRIVACY_VERSION, c.now, c.user.id)
@@ -233,7 +261,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
     // These two stay open to students who are still waiting or have not agreed to a new notice.
     ['GET', /^\/api\/my-data$/, 'signedIn', (c) => {
       c.res.setHeader('Content-Disposition', 'attachment; filename="nexora-academy-my-data.json"')
-      return personalData(c.db, c.user.id)
+      return personalData(c.db, files, c.user.id)
     }],
     ['POST', /^\/api\/deletion-request$/, 'signedIn', (c) => {
       if (c.user.role !== 'student') fail(403, 'This is for student accounts.')
@@ -254,17 +282,38 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
         answered: (c.db.prepare('SELECT COUNT(*) n FROM answers WHERE user_id = ?').get(c.user.id) as { n: number }).n,
       }
     }],
+    ['GET', /^\/api\/language\/(n[12345])$/, 'student', (c) => {
+      const [page, course] = COURSES[c.params[0] as keyof typeof COURSES]
+      const done = doneLessons(c.db, c.user.id)
+      return { ...page, lessons: course.flatMap((step, i) => step.map((l) => ({ id: l.id, title: l.title, summary: `${lessonLabel(l.id)!.group}: ${l.summary}`, done: done.has(l.id), section: `Step ${i + 1}` }))) }
+    }],
     ['GET', /^\/api\/language\/([a-z]+)$/, 'student', (c) => {
       const skill = SKILLS.find((s) => s.id === c.params[0]) ?? fail(404, 'Page not found.')
       const done = doneLessons(c.db, c.user.id)
-      return { ...skill, lessons: lessonsOf(skill.id).map((l) => ({ id: l.id, title: l.title, summary: l.summary, done: done.has(l.id) })) }
+      return { ...skill, lessons: lessonsOf(skill.id).map((l) => ({ id: l.id, title: l.title, summary: l.summary, done: done.has(l.id), section: l.level ? `JLPT ${l.level}` : 'First steps and work' })) }
     }],
     ['GET', /^\/api\/modules\/([a-z0-9-]+)$/, 'student', (c) => {
       const id = c.params[0]
       if (!enrolledModules(c.db, c.user.id).includes(id)) fail(404, 'You are not enrolled in this module.')
       const mocks = c.db.prepare('SELECT id, started_at startedAt, ends_at endsAt, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND module_id = ? ORDER BY id DESC LIMIT 5').all(c.user.id, id) as { endsAt: number; submittedAt: number | null }[]
       return { ...moduleProgress(c.db, c.user.id, id, doneLessons(c.db, c.user.id)), mock: moduleById.get(id)?.mock ?? null,
-        mocks: mocks.map((m) => ({ ...m, open: !m.submittedAt && m.endsAt > c.now })), readyToBook: readyToBook(c.db, c.user.id, id) }
+        mocks: mocks.map((m) => ({ ...m, open: !m.submittedAt && m.endsAt > c.now })), readyToBook: readyToBook(c.db, c.user.id, id),
+        certificate: { score: CERTIFICATE_SCORE, earned: earned(c.db, c.user.id, id), id: certificatesOf(c.db, c.user.id).find((x) => x.moduleId === id)?.id ?? null } }
+    }],
+    ['POST', /^\/api\/modules\/([a-z0-9-]+)\/certificate$/, 'student', (c) => {
+      const m = requireModule(c, c.params[0])
+      if (!earned(c.db, c.user.id, m.id)) fail(400, `Finish every unit and score ${CERTIFICATE_SCORE}% or more on a mock exam first.`)
+      return { id: issue(c.db, c.user, m.id, c.now) }
+    }],
+    ['GET', /^\/api\/certificates\/(\d+)$/, 'student', (c) => findCertificate(c.db, idOf(c.params[0]), c.user.id) ?? fail(404, 'This certificate was not found.')],
+    ['GET', /^\/api\/staff\/certificates\/(\d+)$/, 'staff', (c) => {
+      const id = idOf(c.params[0]), found = findCertificate(c.db, id) ?? fail(404, 'This certificate was not found.')
+      return { ...found, userId: (c.db.prepare('SELECT user_id u FROM certificates WHERE id = ?').get(id) as { u: number }).u }
+    }],
+    // Only staff can correct a name, so a certificate cannot be passed to someone else.
+    ['POST', /^\/api\/staff\/certificates\/(\d+)\/name$/, 'staff', (c) => {
+      const r = c.db.prepare('UPDATE certificates SET name = (SELECT name FROM users WHERE id = user_id) WHERE id = ?').run(idOf(c.params[0]))
+      return r.changes ? { ok: true } : fail(404, 'This certificate was not found.')
     }],
 
     ['GET', /^\/api\/lessons\/([\w.-]+)$/, 'signedIn', (c) => {
@@ -277,7 +326,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const siblings = lessonsOf(l.group)
       const at = siblings.indexOf(l)
       const sub = c.db.prepare('SELECT body, at, feedback FROM submissions WHERE user_id = ? AND lesson_id = ? ORDER BY id DESC LIMIT 1').get(c.user.id, l.id)
-      return { id: l.id, title: l.title, track: l.track, group: l.group, label: lessonLabel(l.id)!.group, blocks: l.blocks, questions: l.questions.map(publicQuestion), cards: l.cards.length,
+      return { id: l.id, title: l.title, track: l.track, group: l.group, level: l.level ?? null, label: lessonLabel(l.id)!.group, blocks: l.blocks, questions: l.questions.map(publicQuestion), cards: l.cards.length,
         position: at + 1, total: siblings.length, next: siblings[at + 1]?.id ?? null, done: doneLessons(c.db, c.user.id).has(l.id), submission: sub ?? null }
     }],
     ['POST', /^\/api\/lessons\/([\w.-]+)\/done$/, 'student', (c) => {
@@ -384,18 +433,18 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
 
     ['GET', /^\/api\/staff\/options$/, 'staff', () => ({
       modules: CATEGORIES.flatMap((k) => k.levels.map((l) => moduleInfo(moduleId(l, k.slug)))),
-      lessons: LESSONS.map((l) => ({ id: l.id, title: l.title, group: lessonLabel(l.id)!.group })),
+      lessons: LESSONS.map((l) => ({ id: l.id, title: l.title, group: `${lessonLabel(l.id)!.group}${l.level ? ` (${l.level})` : ''}` })),
     })],
     ['GET', /^\/api\/staff\/students$/, 'staff', (c) =>
       (c.db.prepare(`SELECT u.*, (SELECT COUNT(*) FROM lessons_done d WHERE d.user_id = u.id) lessons, (SELECT MAX(at) FROM activity a WHERE a.user_id = u.id) active_at
         FROM users u WHERE role = 'student' ORDER BY status = 'pending' DESC, name`).all() as unknown as (User & { created_at: number; lessons: number; active_at: number | null })[])
-        .map((u) => ({ ...me(u), createdAt: u.created_at, lessons: u.lessons, activeAt: u.active_at, modules: enrolledModules(c.db, u.id) }))],
+        .map((u) => ({ ...me(u), createdAt: u.created_at, lessons: u.lessons, activeAt: u.active_at, modules: enrolledModules(c.db, u.id), receipts: openReceipts(c.db, files, u.id) }))],
     ['GET', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
       const u = student(c, c.params[0])
       const done = doneLessons(c.db, u.id)
-      return { ...me(u), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
+      return { ...me(u), certificates: certificatesOf(c.db, u.id), paid: paidItems(c.db, u.id), receipts: openReceipts(c.db, files, u.id), modules: enrolledModules(c.db, u.id).map((m) => moduleProgress(c.db, u.id, m, done)).filter(Boolean), language: languageProgress(done), weak: userWeakTopics(c.db, u.id),
         activity: c.db.prepare('SELECT id, track, title, detail, at FROM activity WHERE user_id = ? ORDER BY id DESC LIMIT 20').all(u.id),
-        mocks: c.db.prepare('SELECT id, module_id moduleId, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 10').all(u.id) }
+        mocks: c.db.prepare('SELECT id, module_id moduleId, submitted_at submittedAt, score FROM mocks WHERE user_id = ? AND submitted_at IS NOT NULL ORDER BY id DESC LIMIT 10').all(u.id), jlptTests: jlptTestsOf(c.db, u.id) }
     }],
     ['GET', /^\/api\/staff\/students\/(\d+)\/report$/, 'staff', (c) => { const u = student(c, c.params[0]); return { name: u.name, ...report(c, u.id) } }],
     ['POST', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
@@ -404,6 +453,10 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const mods = c.body.modules
       if (status !== 'active' && status !== 'suspended' && status !== 'pending') return fail(400, 'Choose a status.')
       if (!Array.isArray(mods) || !mods.every((m) => typeof m === 'string' && parseModuleId(m))) return fail(400, 'Choose modules from the list.')
+      const paid = paidItems(c.db, u.id), open = enrolledModules(c.db, u.id)
+      const unpaid = mods.find((m) => !open.includes(m) && !paid.includes(m))
+      if (unpaid) return fail(400, `Record the payment for SSW ${moduleInfo(unpaid)!.level} ${moduleInfo(unpaid)!.name} first. The book then opens by itself.`)
+      if (status === 'active' && u.status !== 'active' && !paid.length && !open.length) return fail(400, 'Record the payment first. The account then opens by itself.')
       transaction(c.db, () => {
         c.db.prepare('UPDATE users SET status = ? WHERE id = ?').run(status, u.id)
         c.db.prepare('DELETE FROM enrollments WHERE user_id = ?').run(u.id)
@@ -415,6 +468,7 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
     ['DELETE', /^\/api\/staff\/students\/(\d+)$/, 'staff', (c) => {
       const u = student(c, c.params[0])
       if (u.status === 'active') fail(400, 'Close the account first, then delete it.')
+      files.prepare('DELETE FROM documents WHERE user_id = ?').run(u.id)
       c.db.prepare('DELETE FROM users WHERE id = ?').run(u.id)
       return { ok: true }
     }],
@@ -455,31 +509,68 @@ function routes(limit: Limits, secure: boolean, dummyHash: Promise<string>, scho
       const r = c.db.prepare('UPDATE submissions SET feedback = ?, feedback_at = ? WHERE id = ?').run(text(c.body.feedback, 'Your feedback', 2000), c.now, idOf(c.params[0]))
       return r.changes ? { ok: true } : fail(404, 'Writing not found.')
     }],
+    ...jlptTestRoutes,
+    ...recordRoutes(files, student, receiptEvents(alerts)),
   ]
 }
 
 const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon' }
 
-async function readBody(req: IncomingMessage) {
-  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) fail(415, 'Send JSON.')
+async function readBytes(req: IncomingMessage, max: number, tooBig: string) {
   const chunks: Buffer[] = []
   let size = 0
   for await (const chunk of req) {
     size += (chunk as Buffer).length
-    if (size > 64 * 1024) fail(413, 'That is too long.')
+    if (size > max) fail(413, tooBig)
     chunks.push(chunk as Buffer)
   }
+  return Buffer.concat(chunks)
+}
+async function readFile(req: IncomingMessage, max: number) {
+  // A browser cannot send this type from another site without asking first.
+  if (req.headers['content-type'] !== 'application/octet-stream') fail(415, 'Send a file.')
+  return readBytes(req, max, `This file is too big. Use a file of ${max / 1024 / 1024} MB or less.`)
+}
+async function readBody(req: IncomingMessage) {
+  if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) fail(415, 'Send JSON.')
+  const bytes = await readBytes(req, 64 * 1024, 'That is too long.')
   try {
-    const v = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+    const v = JSON.parse(bytes.toString('utf8') || '{}')
     return v && typeof v === 'object' ? (v as Record<string, unknown>) : {}
   } catch { return fail(400, 'Send valid JSON.') }
 }
 
 export interface School { legalName?: string; privacyContact?: string }
-export interface AppOptions { db: Db; school?: School; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
+interface Alerts { send: SendMail | null; siteUrl: string }
 
-export function createApp({ db, staticDir, secure = false, ipHeader, school = {}, clock = Date.now }: AppOptions) {
-  const table = routes(limits(), secure, hashPassword(temporaryPassword()), school)
+/** Tells staff that a receipt is waiting. The email names the book only, so student data stays on the site. */
+function receiptEvents({ send, siteUrl }: Alerts): ReceiptEvents {
+  // A student who sends several files causes one email, and nobody can flood the staff mailbox.
+  const perStudent = new Limiter(1, 10 * 60_000), inAll = new Limiter(30, 60 * 60_000)
+  return {
+    sent(c, moduleId) {
+      const key = String(c.user.id)
+      if (!send || perStudent.blocked(key, c.now) || inAll.blocked('all', c.now)) return
+      const to = (c.db.prepare("SELECT email FROM users WHERE role = 'staff' AND status = 'active' AND receipt_alerts = 1").all() as { email: string }[]).map((u) => u.email)
+      if (!to.length) return
+      perStudent.add(key, c.now)
+      inAll.add('all', c.now)
+      const m = moduleInfo(moduleId)!
+      // The student never waits for the email, and a failed email never loses the receipt.
+      send({ to, subject: 'A student sent a payment receipt', text: `A student sent a payment receipt for SSW ${m.level} ${m.name}.\n\nThe student was told to wait 3 to 5 minutes.\n\n1. Sign in as staff and open Students.\n2. Check that the money is in your GCash or bank account.\n3. Choose Record payment.\n${siteUrl ? `\n${siteUrl}\n` : ''}\nTo stop these emails, open My Account on the staff site.\n` })
+        .catch((e) => console.error('Receipt alert was not sent:', e instanceof Error ? e.message : e))
+    },
+    refused: (studentId) => perStudent.clear(String(studentId)),
+  }
+}
+
+export interface AppOptions { sendMail?: SendMail | null; siteUrl?: string; db: Db; files?: Db; school?: School; staticDir?: string; secure?: boolean; ipHeader?: string; clock?: () => number }
+
+export function createApp({ db, files = openFiles(':memory:'), staticDir, secure = false, ipHeader, school = {}, sendMail = null, siteUrl = '', clock = Date.now }: AppOptions) {
+  const table = routes(limits(), secure, hashPassword(temporaryPassword()), school, files, { send: sendMail, siteUrl })
+  // After an older backup is restored, a student number can be used again. Files without their student go first.
+  const known = new Set((db.prepare('SELECT id FROM users').all() as { id: number }[]).map((u) => u.id))
+  for (const { id } of files.prepare('SELECT DISTINCT user_id id FROM documents').all() as { id: number }[]) if (!known.has(id)) files.prepare('DELETE FROM documents WHERE user_id = ?').run(id)
 
   return async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? '/', 'http://local')
@@ -508,19 +599,22 @@ export function createApp({ db, staticDir, secure = false, ipHeader, school = {}
       const user = token ? sessionUser(db, token, now) : null
       const matches = table.flatMap((r) => { const m = r[1].exec(url.pathname); return m ? [{ r, params: m.slice(1) }] : [] })
       const hit = matches.find((m) => m.r[0] === method) ?? fail(matches.length ? 405 : 404, 'Page not found.')
-      const [, , access, handler] = hit.r
+      const [, , access, handler, upload] = hit.r
       if (access !== 'public') {
         if (!user) return send(401, { error: 'Please sign in again.' })
         if (access !== 'signedIn' || url.pathname.startsWith('/api/lessons/')) {
-          if (user.status !== 'active') fail(403, 'Your account is waiting for approval.')
+          if (user.status !== 'active' && !(access === 'joining' && user.status === 'pending')) fail(403, 'Your account is waiting for approval.')
           if (user.must_change) fail(403, 'Change your password first.')
           if (needsPrivacy(user)) fail(403, 'Read the privacy notice first.')
         }
-        if ((access === 'student' || access === 'staff') && user.role !== access) fail(403, 'This page is not for your account.')
+        if ((access === 'student' || access === 'staff') && user.role !== access || access === 'joining' && user.role !== 'student') fail(403, 'This page is not for your account.')
       }
       const forwarded = ipHeader ? String(req.headers[ipHeader] ?? '').split(',').at(-1)?.trim() : ''
-      const body = method === 'POST' ? await readBody(req) : {}
-      send(200, await handler({ db, user: user as User, body, query: url.searchParams, params: hit.params, now, res, ip: forwarded || (req.socket.remoteAddress ?? '') }))
+      const file = upload ? await readFile(req, upload) : Buffer.alloc(0)
+      const body = method === 'POST' && !upload ? await readBody(req) : {}
+      const value = await handler({ db, user: user as User, body, file, query: url.searchParams, params: hit.params, now, res, ip: forwarded || (req.socket.remoteAddress ?? '') })
+      // A download has already been sent by its handler.
+      if (value !== undefined) send(200, value)
     } catch (e) {
       if (e instanceof HttpError) return send(e.status, { error: e.message })
       console.error(e)

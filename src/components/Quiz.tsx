@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { api, message, type Question } from '../api.ts'
+import { Heard } from './speech.tsx'
 import { ErrorText, Jp } from './ui.tsx'
 
 interface Result { correct: boolean; answer: number; why: string }
@@ -8,6 +9,10 @@ export function QuestionCard({ q, choice, onChoose, result, showEnglish = true, 
   q: Question; choice: number | null; onChoose?: (i: number) => void; result?: Pick<Result, 'answer' | 'why'>; showEnglish?: boolean; children?: ReactNode
 }) {
   return (
+    <>
+    {q.task && <p className="nx-muted">{q.task}</p>}
+    {q.passage && <div className="test-passage">{q.passage.map((l) => <p key={l} className="nx-jp"><Jp text={l} /></p>)}{showEnglish && q.passageEn && <details><summary>Show English</summary><p className="nx-muted">{q.passageEn}</p></details>}</div>}
+    {q.audio && <Heard lines={q.audio} open={!onChoose || !!result} />}
     <fieldset className="nx-quiz">
       <legend className="nx-quiz__q"><Jp text={q.jp} />{showEnglish && q.en && <span className="nx-small nx-muted" style={{ display: 'block', fontWeight: 400 }}>{q.en}</span>}</legend>
       <div className="nx-options">
@@ -25,6 +30,7 @@ export function QuestionCard({ q, choice, onChoose, result, showEnglish = true, 
       </div>
       {children}
     </fieldset>
+    </>
   )
 }
 
@@ -59,7 +65,7 @@ export function Quiz({ questions, onFinish }: { questions: Question[]; onFinish:
       <QuestionCard key={q.id} q={q} choice={choice} onChoose={setChoice} result={result} />
       <div role="status">
         {result && (
-          <div className="nx-stack" style={{ gap: 8 }}>
+          <div className="nx-stack" style={{ gap: 6 }}>
             <div><span className={`nx-badge nx-badge--${result.correct ? 'correct' : 'review'}`}>{result.correct ? 'Correct' : 'Review this one'}</span></div>
             <p>{result.why}</p>
           </div>
