@@ -17,7 +17,7 @@ export interface Activity { id: number; track: Track; title: string; detail: str
 export interface Question { id: string; topic: string; jp: string; en: string; options: { jp: string; en: string }[]; audio?: string[]; task?: string; passage?: string[]; passageEn?: string }
 export type Level = 'N5' | 'N4' | 'N3' | 'N2' | 'N1'
 /** Levels that have practice tests. */
-export type TestLevel = 'N5' | 'N4' | 'N3'
+export type TestLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1'
 export interface JlptScore { sections: { name: string; points: number; of: number; need: number }[]; total: number; pass: number; passed: boolean }
 export interface TakenTest extends JlptScore { id: number; level: Level; paper: number; submittedAt: number }
 

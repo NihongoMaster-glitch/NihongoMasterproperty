@@ -12,7 +12,7 @@ export interface WritingTask { id: string; title: string; text: string; prompt: 
 type List = [id: string, title: string, rows: string]
 export type Level = 'N5' | 'N4' | 'N3' | 'N2' | 'N1'
 /** Levels that have practice tests. */
-export type TestLevel = 'N5' | 'N4' | 'N3'
+export type TestLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1'
 
 export interface CourseContent {
   kanji: List[]; vocabulary: List[]; verbs: List[]; adjectives: List[]; grammar: Pattern[]; reading: Passage[]

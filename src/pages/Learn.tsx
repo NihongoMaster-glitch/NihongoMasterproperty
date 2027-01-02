@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { api, message, type TestLevel, type ModuleProgress, type SkillProgress } from '../api.ts'
+import { api, message, type ModuleProgress, type SkillProgress } from '../api.ts'
 import { ModuleCard, SkillCard } from '../components/cards.tsx'
 import { LessonIndex } from '../components/LessonIndex.tsx'
 import { ErrorText, LevelBadge, Loading, Notice, PageHead, Progress, Tile } from '../components/ui.tsx'
-import { JlptTests } from './JlptTest.tsx'
+import { JlptTests, TESTS } from './JlptTest.tsx'
 import { dayName } from '../format.ts'
 import { useUser } from '../session.tsx'
 import { useLoad } from '../useLoad.ts'
@@ -16,7 +16,6 @@ const COURSES = [
   ['N2', 'Ten steps for after N3: 366 more kanji, news words and formal speech.'],
   ['N1', 'Ten steps for after N2: 984 more kanji, business words and essays.'],
 ]
-const TESTS: TestLevel[] = ['N5', 'N4', 'N3']
 const FIRST = (level: string) => `This course uses the words and grammar of the ${level} course, so finish ${level} first if you can.`
 const THREE = 'at least 19 of 60 each for language, reading and listening'
 const TWO = 'at least 38 of 120 for language and reading and 19 of 60 for listening'

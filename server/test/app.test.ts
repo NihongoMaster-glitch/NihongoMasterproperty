@@ -128,8 +128,8 @@ test('content: the JLPT practice tests are complete, new and readable', () => {
   const bare = (s: string) => /[一-龥々]/.test(s.replace(/\[[^\]]+\]/g, '').replace(/\{[^|}]+\|[ぁ-んー]+\}/g, ''))
   const seen = new Set(LESSONS.flatMap((l) => l.questions.map((q) => q.jp + (q.audio ?? []).join(''))))
   const topics = new Set(LESSONS.flatMap((l) => l.questions.map((q) => q.topic)))
-  const shape = { N5: [[21, 20], [22, 40], [24, 30]], N4: [[28, 25], [29, 55], [28, 35]], N3: [[35, 30], [39, 70], [28, 40]] }
-  for (const level of ['N5', 'N4', 'N3'] as const) for (const t of JLPT_TESTS[level].papers) {
+  const shape = { N5: [[21, 20], [22, 40], [24, 30]], N4: [[28, 25], [29, 55], [28, 35]], N3: [[35, 30], [39, 70], [28, 40]], N2: [[71, 105], [31, 50]], N1: [[66, 110], [31, 55]] }
+  for (const level of ['N5', 'N4', 'N3', 'N2', 'N1'] as const) for (const t of JLPT_TESTS[level].papers) {
     assert.deepEqual(t.parts.map((p) => [p.questions.length, p.minutes]), shape[level])
     for (const q of t.byId.values()) {
       assert.equal(new Set(q.options.map((o) => o.jp)).size, q.spoken && !q.hidden ? 3 : 4, q.id)
@@ -153,8 +153,8 @@ test('content: the JLPT practice tests are complete, new and readable', () => {
   assert.deepEqual([unread.total, unread.passed], [120, false], 'in N3, reading alone can fail the test')
 })
 
-for (const level of ['N5', 'N4', 'N3'] as const) test(`${level} practice test: three timed parts, no answers before the end, own results only`, async () => {
-  const key = level.toLowerCase(), [paper] = JLPT_TESTS[level].papers, size = paper.parts.map((p) => p.questions.length), topic = `${level} reading`, sections = level === 'N3' ? [36, 0, 60] : [59, 60], total = level === 'N3' ? 96 : 119, passed = level !== 'N3', before = now
+for (const level of ['N5', 'N4', 'N3', 'N2', 'N1'] as const) test(`${level} practice test: timed parts, no answers before the end, own results only`, async () => {
+  const key = level.toLowerCase(), [paper] = JLPT_TESTS[level].papers, size = paper.parts.map((p) => p.questions.length), two = size.length === 2, topic = `${level} ${two ? 'listening' : 'reading'}`, sections = two ? [60, 60, 0] : level === 'N3' ? [36, 0, 60] : [59, 60], total = two ? 120 : level === 'N3' ? 96 : 119, passed = size.length === 3 && level !== 'N3', before = now
   const c = await newStudent(`${key}test@example.com`), other = await newStudent(`${key}other@example.com`)
   assert.equal((await c.post(`/api/jlpt-tests/${key}`, { paper: 3 })).status, 400)
   const { id } = (await c.post(`/api/jlpt-tests/${key}`, { paper: 1 })).body
@@ -188,10 +188,10 @@ for (const level of ['N5', 'N4', 'N3'] as const) test(`${level} practice test: t
   now += (paper.parts[1].minutes + 1) * 60_000
   await c.post('/api/login', { email: `${key}test@example.com`, password: 'correct horse battery' })
   const rest = (await c.get(path)).body
-  assert.deepEqual([rest.part, rest.running, rest.finished], [2, false, false], 'time closes the part')
-  await run(2, true)
-  const end = (await c.post(`${path}/finish`, { part: 2 })).body
-  assert.deepEqual(end.parts.map((p: { right: number }) => p.right), [size[0], 0, size[2]])
+  assert.deepEqual([rest.part, rest.running, rest.finished], [2, false, two], 'time closes the part, and the last part ends the test')
+  if (!two) await run(2, true)
+  const end = two ? rest : (await c.post(`${path}/finish`, { part: 2 })).body
+  assert.deepEqual(end.parts.map((p: { right: number }) => p.right), two ? [size[0], 0] : [size[0], 0, size[2]])
   assert.deepEqual(end.result, { sections: JLPT_TESTS[level].sections.map(({ name, of, need }, i) => ({ name, of, need, points: sections[i] })), total, pass: JLPT_TESTS[level].pass, passed })
   assert.ok(end.questions.length === paper.byId.size && end.questions[0].why)
   const list = (await c.get(`/api/jlpt-tests/${key}`)).body

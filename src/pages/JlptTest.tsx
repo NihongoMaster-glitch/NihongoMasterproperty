@@ -15,6 +15,9 @@ interface TestData {
   answers: Record<string, number>; questions: (Question & { answer?: number; why?: string })[]
 }
 
+/** Levels with practice tests, in the order students see them. */
+export const TESTS: TestLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1']
+
 export const PassBadge = ({ passed }: { passed: boolean }) => <span className={`nx-badge nx-badge--${passed ? 'correct' : 'review'}`}>{passed ? 'Over the pass line' : 'Under the pass line'}</span>
 
 /** On the course page of the level and on My Examination. */
@@ -29,7 +32,7 @@ export function JlptTests({ level }: { level: TestLevel }) {
   return (
     <section className="nx-card nx-stack" data-track="language">
       <div className="nx-row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}><Tile text={level} soft /><div><h2>JLPT {level} practice tests</h2>
-        {data && <p className="nx-muted">{data.parts.reduce((n, p) => n + p.questions, 0)} questions in three timed parts. You can rest between parts.</p>}</div></div>
+        {data && <p className="nx-muted">{data.parts.reduce((n, p) => n + p.questions, 0)} questions in {data.parts.length === 2 ? 'two' : 'three'} timed parts. You can rest between parts.</p>}</div></div>
       {!data ? <Loading error={error} retry={reload} /> : (
         <>
           <ul className="nx-list">{Array.from({ length: data.papers }, (_, i) => i + 1).map((n) => {
@@ -70,11 +73,11 @@ function Break({ data, reload }: { data: TestData; reload: () => void }) {
   const start = async () => { try { await api(`/jlpt-tests/${data.id}/start`, { part: data.part }); reload() } catch (e) { setError(message(e)) } }
   return (
     <div className="lesson">
-      <PageHead title={`JLPT ${data.level} practice test ${data.paper}`}>Three parts, one after another. The clock runs only while a part is open.</PageHead>
+      <PageHead title={`JLPT ${data.level} practice test ${data.paper}`}>{data.parts.length === 2 ? 'Two' : 'Three'} parts, one after another. The clock runs only while a part is open.</PageHead>
       <section className="nx-card"><ul className="nx-list">{data.parts.map((p, i) => (
         <li key={p.name}><span className="nx-muted" style={{ minWidth: 17 }}>{i + 1}</span><div><strong>{p.name}</strong><span className="nx-small nx-muted">{p.questions} questions, {p.minutes} minutes</span></div>
           {i < data.part ? <span className="nx-badge nx-badge--correct">Finished</span> : <span />}</li>))}</ul></section>
-      <Notice>{data.part === 2
+      <Notice>{data.part === data.parts.length - 1
         ? 'Use a quiet place or earphones, and check the sound first. The real test plays each question once, so try to answer after one play. Your device reads the Japanese aloud.'
         : 'When you finish a part, or its time ends, you cannot go back to it. Your answers are saved as you choose them.'}</Notice>
       <ErrorText>{error}</ErrorText>
